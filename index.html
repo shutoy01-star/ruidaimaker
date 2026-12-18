@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>類題メーカー</title>
+<meta name="claude:search" content="過去問の写真を読み取って問題ごとに分け、Claudeが類題と解答を作る試験勉強アプリ。解いた結果に合わせて復習の日を決め、自分の答案の採点や解説への質問もできる。白い地に紺の文字と赤ペンの朱色、数式はKaTeXで表示。過去問対策、類題生成、間隔反復の復習帳。">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10131f);--ink:light-dark(#1c2541,#e8ebf5);--mut:light-dark(#5a6382,#a3aac4);--pale:light-dark(#eef2fc,#1a2034);--line:light-dark(#d7ddee,#2c3450);--red:light-dark(#d2401f,#ff7b5c);--card:light-dark(#ffffff,#161b2b);--ok:light-dark(#1f7a4a,#5fd393);--mid:light-dark(#9a6a00,#f2c14e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.wrap{max-width:980px;margin:0 auto;padding:0 16px}.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--ink);color:var(--bg)}
+.top .wrap{padding-top:20px}
+.brand{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+h1{font-size:38px;line-height:1.05;font-weight:900;margin:0}h1 span{color:var(--red)}
+.top p{margin:6px 0 0;opacity:.8;font-size:15px}
+.tabs{display:flex;margin-top:14px}
+.tabs button{flex:1;background:none;border:0;color:inherit;opacity:.7;min-height:50px;border-bottom:4px solid transparent;font-weight:700;font-size:16px}
+.tabs button[aria-current=true]{opacity:1;border-color:var(--red)}
+.status{font-size:14px;color:var(--mut);margin:10px 0 0;min-height:1em}
+.btn{min-height:44px;padding:0 18px;border-radius:11px;border:0;background:var(--ink);color:var(--bg);font-weight:700;font-size:16px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.red{background:var(--red);color:#fff}.btn.ghost{background:var(--pale);color:var(--ink)}.btn.line{background:none;color:var(--ink);border:1.5px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:default}
+label{display:block;font-size:14px;font-weight:700;margin:14px 0 4px}
+input,select,textarea{width:100%;min-height:44px;font-size:16px;padding:8px 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--card)}
+textarea{min-height:110px;resize:vertical;line-height:1.55}
+.help{font-size:14px;color:var(--mut);margin:4px 0 0}.err{font-size:14px;color:var(--red);font-weight:700;margin:6px 0 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.upl{position:relative}.upl input{position:absolute;opacity:0;width:1px;height:1px}
+.math{white-space:pre-wrap;overflow-wrap:anywhere}.math .katex-display{overflow-x:auto;overflow-y:hidden;padding:2px 0}
+</style>
+<header class="top"><div class="wrap">
+ <div class="brand"><div><h1>類題<span>メーカー</span></h1><p>過去問を写真で取り込み、類題を作って、忘れる前に解き直す。</p></div></div>
+ <nav class="tabs"><button data-a="tab" data-k="home" aria-current="true">今日</button><button data-a="tab" data-k="import">取り込む</button><button data-a="tab" data-k="exam">模試</button><button data-a="tab" data-k="list">問題</button></nav>
+</div></header>
+<div class="wrap"><div class="demo" id="demo" hidden><b>デモ版</b>：見本の問題が入っています。AIの返答（読み取り・解答・類題・採点）は、あらかじめ用意した見本です。データはこのブラウザにだけ保存されます。<button class="btn line" data-a="demoreset" style="min-height:40px;font-size:14px;margin-left:6px">見本に戻す</button></div><div class="yb" id="ybar" hidden><label for="ysel">年度</label><select id="ysel"></select></div><p class="status" id="status">読み込み中…</p></div>
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin:8px 0 26px}
+@media(min-width:760px){.hero{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+.due{background:var(--pale);border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:6px}
+.due .n{font-size:64px;font-weight:900;line-height:1;color:var(--red)}.due .n small{font-size:22px;color:var(--ink);margin-left:6px}
+.due .btn{margin-top:10px;min-height:52px;font-size:18px}
+h2{font-size:22px;margin:0 0 10px;line-height:1.25}
+.subs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:10px}
+.sub{border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--card);text-align:left}
+.sub b{display:block;font-size:16px;line-height:1.3}.sub .m{font-size:14px;color:var(--mut);margin-top:4px}
+.acc{height:8px;border-radius:4px;background:var(--pale);margin-top:8px;overflow:hidden;display:flex}.acc i{display:block;height:100%}
+.weak{list-style:none;padding:0;margin:0}.weak li{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}.weak li span:last-child{color:var(--red);font-weight:700;white-space:nowrap}
+.empty{background:var(--pale);border-radius:14px;padding:16px;color:var(--mut)}
+.onb{background:var(--pale);border-radius:18px;padding:20px;margin:8px 0 22px}
+details.howto{margin:22px 0 10px;border:1.5px solid var(--line);border-radius:14px;padding:0 16px;background:var(--card)}
+details.howto summary{min-height:52px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+details.howto h3{font-size:16px;margin:14px 0 4px}details.howto p,details.howto li{font-size:15px;margin:4px 0}details.howto ul{padding-left:1.2em;margin:4px 0 14px}
+.save{margin-top:22px;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--card)}
+.sw{display:flex;gap:12px;align-items:flex-start;margin:0;font-weight:500;cursor:pointer}.sw input{width:24px;min-height:24px;height:24px;flex:none;margin-top:2px}
+.demo{margin:10px 0 0;padding:10px 14px;border-radius:12px;background:var(--pale);font-size:14px;line-height:1.6}.demo b{color:var(--red)}
+.yb{display:flex;align-items:center;gap:8px;margin:4px auto 0}.yb label{margin:0;font-weight:700}.yb select{width:auto;min-width:9em}
+.ehead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 6px}.ehead h2{margin:0}
+.elist{list-style:none;padding:0;margin:0 0 24px}.elist li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.elist .d{font-weight:900;font-size:20px;color:var(--red);white-space:nowrap;text-align:end}.elist .d.far{color:var(--ink)}.elist .s{grid-column:1/-1;font-size:14px;color:var(--mut)}
+.srow{border:1.5px solid var(--line);border-radius:14px;padding:12px;margin-top:10px;background:var(--card)}.srow .hd{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.srow .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px;margin-top:8px}.srow .g label{margin:0 0 2px;font-size:13px}
+.dupw{margin:8px 0 0;padding:10px 12px;border-radius:10px;border:1.5px solid var(--red);font-size:15px}.dupw b{color:var(--red)}
+.rt{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.rt button{min-width:44px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);font-weight:700;padding:0 10px}.rt button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.rt .dot{width:20px;height:20px;border-radius:50%;display:inline-block;vertical-align:middle;border:2px solid var(--line)}
+.caution{margin-top:10px;padding:10px 12px;border-radius:10px;border:1.5px solid var(--mid);background:var(--card);font-size:15px}.caution b{color:var(--mid)}
+</style>
+<main class="wrap">
+<section id="v-home">
+ <div class="onb" id="onb" hidden>
+  <h2>はじめに、勉強する科目を登録しましょう</h2>
+  <p class="help" style="margin-top:0">1行に1科目ずつ入れてください。あとから「取り込む」画面で追加もできます。</p>
+  <textarea id="onbList" placeholder="例：&#10;線形代数&#10;電磁気学&#10;有機化学" style="min-height:130px"></textarea>
+  <div class="row" style="margin-top:10px"><button class="btn red" data-a="saveonb">登録する</button></div>
+ </div>
+ <div class="hero">
+  <div class="due"><div style="font-weight:700">今日の復習</div><div class="n" id="dueN">0<small>問</small></div><div class="help" id="dueSay"></div><button class="btn red" data-a="practice" id="startBtn">復習をはじめる</button></div>
+  <div><h2>苦手な単元</h2><ul class="weak" id="weak"></ul></div>
+ </div>
+ <div class="ehead"><h2>試験まで</h2><button class="btn line" data-a="subs">科目と試験日</button></div>
+ <div id="exams"></div>
+ <h2>科目ごと</h2>
+ <div class="subs" id="subs"></div>
+ <div class="save" id="saveBox"><label class="sw"><input type="checkbox" id="saveMode"><span><b>節約モード</b><span class="help" style="display:block;margin:2px 0 0">解答と類題を標準のモデルで作ります。速く、使用量も少なくなります。自信の低い答えにだけ注意書きが付き、その問題は最上位モデルで確かめ直せます。</span></span></label></div>
+ <details class="howto"><summary>使い方と注意</summary>
+  <h3>使い方</h3>
+  <ul><li>「取り込む」で過去問の写真を選ぶと、Claudeが問題ごとに分けて読み取ります。手で打ち込むこともできます。</li>
+  <li>「今日」で復習をはじめ、解いたら「できた／あいまい／できなかった」を選びます。できた問題ほど次の復習が先になります（1→3→7→14→30日）。</li>
+  <li>問題を開くと、類題づくり、自分の答案の採点、わからない所への質問ができます。</li>
+  <li>「模試」では、中間・期末を選んで試験用紙を作り、iPadならApple Pencilで解答欄に書いて提出すると、手書きを読み取って採点します。復習の問題でも、解答欄にペンで書いて採点してもらえます。</li>
+  <li>「科目と試験日」で試験日を入れると、試験までの日数と1日に解く量が出ます。試験の2週間前からは、まだ身についていない問題も「今日の復習」に加わります。時間割アプリの「試験」タブの「類題メーカーに送る」で、年度・科目・試験日をまとめて取り込めます。</li>
+  <li>Claudeの答えが間違っていたら、答えの下の「答えが間違っている」から正しい答えに直せます。直した答えは、その後の採点や模試で使われます。</li></ul>
+  <h3>使用量について</h3>
+  <p>読み取り・類題・採点・質問は、開いている人自身のClaudeの使用量を使います。最初に使うときに許可を求められます。「節約モード」にすると、使用量を抑えられます。</p>
+  <h3>データについて</h3>
+  <p>登録した問題や点数は、その人のアカウントだけに保存され、ほかの人（このアプリの作者も）からは見えません。</p>
+  <h3>正確さについて</h3>
+  <p>類題・解答・採点はClaudeが作るため、間違うことがあります。注意書きの付いた答えは特に、教科書や講義資料で確かめてください。過去問の著作権は出題した先生にあるので、取り込んだ問題を他人に配らないでください。</p>
+ </details>
+ <p class="help" style="margin:14px 0 30px" id="homeNote"></p>
+</section>
+
+<style>
+.drop{border:2px dashed var(--line);border-radius:16px;padding:18px;background:var(--card);margin-top:14px}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.thumbs div{position:relative;width:84px;height:110px;border-radius:8px;overflow:hidden;border:1.5px solid var(--line)}
+.thumbs img{width:100%;height:100%;object-fit:cover}.thumbs button{position:absolute;top:2px;right:2px;width:32px;height:32px;border-radius:50%;border:0;background:rgb(0 0 0/.65);color:#fff;font-weight:700}
+.found{display:grid;gap:10px;margin-top:14px}
+.fitem{border:1.5px solid var(--line);border-radius:14px;padding:12px;background:var(--card)}
+.fitem .hd{display:flex;align-items:center;gap:10px}.fitem .hd input[type=checkbox]{width:22px;min-height:22px;height:22px;flex:none}.fitem .hd input[type=text]{flex:1}
+.fitem textarea{margin-top:8px;font-size:15px}
+.fitem .pv{margin-top:8px;padding:10px;background:var(--pale);border-radius:10px;font-size:15px}
+</style>
+<section id="v-import" hidden>
+ <h2 style="margin-top:6px">過去問を取り込む</h2>
+ <p class="help">写真から問題を読み取り、小問ごとに分けます。読み取り結果は保存前に直せます。手で打ち込むこともできます。</p>
+ <div class="row" style="align-items:flex-end;margin-top:4px"><div style="flex:1;min-width:200px"><label for="isub">科目</label><select id="isub"></select></div><div style="flex:0 1 160px"><label for="iterm">試験</label><select id="iterm"><option value="期末">期末</option><option value="中間">中間</option><option value="">指定なし</option></select></div><button class="btn line" data-a="addsub">＋ 科目を追加</button></div>
+ <div class="drop">
+  <div class="row"><label class="btn upl" for="ifile" style="margin:0">写真を選ぶ<input id="ifile" type="file" accept="image/*" multiple></label><span class="help" id="ilim">一度に数枚まで。ページごとに撮ると読み取りが正確になります。</span></div>
+  <div class="thumbs" id="ithumbs"></div>
+  <label for="itext">または、問題文を貼り付け</label><textarea id="itext" placeholder="問題文をそのまま貼り付けてもかまいません"></textarea>
+  <div class="row" style="margin-top:12px"><button class="btn red" data-a="extract" id="exBtn">問題を読み取る</button><button class="btn ghost" data-a="manual">そのまま1問として保存</button><span class="help" id="exMsg"></span></div>
+ </div>
+ <div class="found" id="found"></div>
+ <div class="row" style="margin:14px 0 30px" id="saveRow" hidden><button class="btn" data-a="savefound">チェックした問題を保存</button><button class="btn line" data-a="clearfound">やり直す</button></div>
+</section>
+
+<style>
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}.filters>*{flex:1 1 180px}
+.plist{list-style:none;padding:0;margin:0 0 30px}
+.pitem{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:12px 2px}
+.pitem .tg{flex:none;font-size:13px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--pale);margin-top:2px}.pitem .tg.gen{background:var(--red);color:#fff}
+.pitem .bd{flex:1}.pitem .t{font-weight:700;font-size:15px}.pitem .x{font-size:15px;max-height:3.2em;overflow:hidden;margin-top:2px}.pitem .m{font-size:13px;color:var(--mut);margin-top:4px}
+</style>
+<style>
+.eform{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px}
+.eform label{margin-top:0}
+.seg2{display:flex;border:1.5px solid var(--line);border-radius:11px;overflow:hidden}.seg2 button{flex:1;min-height:44px;border:0;background:var(--card);font-weight:700}.seg2 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.tcount{font-size:14px;color:var(--mut);margin:8px 0 0}
+.resume{background:var(--pale);border-radius:14px;padding:14px 16px;margin:6px 0 16px}
+.hist{list-style:none;padding:0;margin:0 0 30px}.hist li{display:grid;grid-template-columns:minmax(0,1fr) 5.5em;gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.hist .sc{font-weight:900;font-size:20px;text-align:end;color:var(--red)}.hist .bar{grid-column:1/-1;height:6px;border-radius:3px;background:var(--pale);overflow:hidden}.hist .bar i{display:block;height:100%;background:var(--ink)}
+</style>
+<section id="v-exam" hidden>
+ <h2 style="margin-top:6px">手書き模試</h2>
+ <p class="help">試験用紙の形で問題を出し、iPadならApple Pencilで解答欄に直接書き込めます。提出すると、Claudeが手書きを読み取って配点つきで採点し、結果を復習に反映します。</p>
+ <div id="resume"></div>
+ <div class="eform" style="margin-top:10px">
+  <div><label for="esub">科目</label><select id="esub"></select></div>
+  <div><label>試験</label><div class="seg2" role="group" aria-label="中間か期末か"><button data-a="eterm" data-k="中間" id="et-中間">中間</button><button data-a="eterm" data-k="期末" id="et-期末">期末</button></div></div>
+  <div><label for="en">問題数</label><select id="en"><option>3</option><option selected>4</option><option>5</option><option>6</option><option>8</option></select></div>
+  <div><label for="esrc">出題</label><select id="esrc"><option value="mix" selected>苦手・復習の問題＋足りない分を新しく作る</option><option value="saved">保存した問題だけ</option><option value="new">すべて新しく作る</option></select></div>
+  <div><label for="etime">制限時間</label><select id="etime"><option value="0">なし</option><option value="30">30分</option><option value="45">45分</option><option value="60" selected>60分</option><option value="90">90分</option></select></div>
+ </div>
+ <p class="tcount" id="tcount"></p>
+ <div class="row" style="margin-top:10px"><button class="btn red" data-a="makeexam" id="makeBtn">試験用紙を作る</button><span class="help" id="emsg"></span></div>
+ <h2 style="margin-top:28px">これまでの模試</h2>
+ <ul class="hist" id="ehist"></ul>
+</section>
+<section id="v-list" hidden>
+ <div class="filters"><select id="lsub" aria-label="科目で絞り込む"></select><select id="lterm" aria-label="試験で絞り込む" style="flex:0 1 150px"><option value="">中間・期末すべて</option><option value="中間">中間</option><option value="期末">期末</option><option value="-">指定なし</option></select><input id="lq" placeholder="単元や問題文で探す" aria-label="問題を探す"></div>
+ <p class="help" id="lcount" style="margin:0 0 6px"></p>
+ <ul class="plist" id="plist"></ul>
+</section>
+</main>
+
+<style>
+#sheet{position:fixed;inset:0;background:rgb(8 10 24/.55);display:none;align-items:flex-end;justify-content:center;z-index:30}
+#sheet.open{display:flex}
+.panel{background:var(--bg);width:min(760px,100%);max-height:94vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px 34px}
+@media(min-width:800px){#sheet{align-items:center}.panel{border-radius:18px}}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:10px;position:sticky;top:-16px;background:var(--bg);padding:6px 0 8px;z-index:1}
+.ph .tt{font-weight:700;font-size:15px;color:var(--mut)}
+.x{min-width:44px;min-height:44px;border:0;background:var(--pale);border-radius:50%;font-size:20px;font-weight:700}
+.q{font-size:17px;line-height:1.75;padding:14px 16px;border:1.5px solid var(--line);border-radius:14px;background:var(--card)}
+.ans{margin-top:12px;padding:14px 16px;border-radius:14px;background:var(--pale)}.ans h3{margin:0 0 6px;font-size:15px}
+.warn{font-size:13px;color:var(--mut);margin:8px 0 0}
+.rate{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.rate button{min-height:56px;border-radius:12px;border:2px solid var(--line);background:var(--card);font-weight:700;font-size:16px;line-height:1.2}
+.rate [data-v=ok]{border-color:var(--ok);color:var(--ok)}.rate [data-v=part]{border-color:var(--mid);color:var(--mid)}.rate [data-v=ng]{border-color:var(--red);color:var(--red)}
+.box{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.box h3{margin:0 0 6px;font-size:16px}
+.verdict{font-weight:900;font-size:20px}.verdict.ok{color:var(--ok)}.verdict.part{color:var(--mid)}.verdict.ng{color:var(--red)}
+.gen{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}.gen>div{flex:1 1 130px}
+.prog{height:6px;border-radius:3px;background:var(--pale);overflow:hidden;margin:0 0 10px}.prog i{display:block;height:100%;background:var(--red)}
+</style>
+<style>
+#paper{position:fixed;inset:0;z-index:35;background:light-dark(#e9ecf3,#0b0e18);overflow:auto;display:none}
+#paper.open{display:block}
+.tools{position:sticky;top:0;z-index:2;background:var(--ink);color:var(--bg);display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px}
+.tools button{min-width:44px;min-height:44px;border-radius:10px;border:0;background:rgb(255 255 255/.12);color:inherit;font-weight:700;padding:0 10px}
+.tools button[aria-pressed=true]{background:#fff;color:#1c2541}
+.tools .dot{width:22px;height:22px;border-radius:50%;display:inline-block;vertical-align:middle;border:2px solid #fff}
+.tools .sp{flex:1}
+.tools .timer{font-weight:900;font-size:18px;font-variant-numeric:tabular-nums;padding:0 6px}.tools .timer.over{color:#ff8a6b}
+.tools .submit{background:var(--red);color:#fff}
+.sheetp{background:#fff;color:#111;max-width:860px;margin:16px auto 60px;padding:28px 28px 40px;box-shadow:0 2px 14px rgb(0 0 0/.15);border-radius:4px}
+@media(max-width:600px){.sheetp{padding:18px 12px 30px;margin:8px 6px 40px}}
+.sheetp h2{font-size:24px;margin:0;color:#111}.sheetp .meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:18px;font-size:15px;color:#333}
+.sheetp .name{border-bottom:1px solid #999;min-width:180px;display:inline-block}
+.item{margin:0 0 26px}.item .qh{display:flex;justify-content:space-between;gap:10px;font-weight:700;margin-bottom:6px;color:#111}.item .qt{font-size:17px;line-height:1.8;color:#111}
+.item .qt .katex{color:#111}
+.cwrap{position:relative;margin-top:10px;border:1.5px solid #b9c0d4;border-radius:6px;background-color:#fff;background-image:linear-gradient(#eef1f7 1px,transparent 1px),linear-gradient(90deg,#eef1f7 1px,transparent 1px);background-size:24px 24px}
+.cwrap canvas{display:block;width:100%;touch-action:none;cursor:crosshair}
+.cwrap .lbl{position:absolute;left:8px;top:4px;font-size:12px;color:#8a92a8;pointer-events:none}
+.iacts{display:flex;gap:8px;margin-top:6px}.iacts button{min-height:40px;border-radius:8px;border:1.5px solid #c8cede;background:#fff;color:#333;padding:0 12px;font-weight:700}
+.res{margin-top:10px;padding:12px 14px;border-radius:10px;background:#f3f5fb;color:#111}.res .pt{font-weight:900;font-size:20px}.res img{max-width:100%;border:1px solid #d5dae6;border-radius:6px;margin-top:8px;background:#fff}
+.res .k{font-size:13px;color:#555;font-weight:700;margin-top:10px}
+.total{text-align:center;padding:16px;border:2px solid #111;border-radius:8px;margin-bottom:22px}.total .s{font-size:56px;font-weight:900;line-height:1;color:#d2401f}.total .s small{font-size:22px;color:#111}
+.ok{color:#1f7a4a}.part{color:#9a6a00}.ng{color:#d2401f}
+</style>
+<div id="paper" role="dialog" aria-modal="true" aria-label="模擬試験"><div class="tools" id="tools"></div><div class="sheetp" id="ppr"></div></div>
+<div id="sheet" role="dialog" aria-modal="true"><div class="panel" id="panel"></div></div>
+<div id="toast" role="status" style="position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 16px;display:none;z-index:40;max-width:calc(100% - 24px)"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/contrib/auto-render.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0'),ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`,today=()=>ymd(new Date());
+const addDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+let EX=null,EXK='ruidai-exam-v1',tool={mode:'pen',color:'#111111',w:2.2,finger:false},undo=[],tick=0;
+let S={settings:null,problems:{},exams:{}},mode='loading',ready=false,dbr=null,base='',sample=null,assets=null,imgOK=false,tab='home',sheet=null,queue=[],found=[],pics=[];
+const LK='ruidai-local-v1',qs={};
+const tier=()=>S.settings?.save?'default':'complex';
+const CONF=`- confidence は答えへの自信："high"（検算が合い、解釈も1通り）、"medium"（計算が長い・近似や仮定を置いた・検算の一部が合わない）、"low"（問題文が不完全・判読不能な所がある・解釈が複数ある・検算が合わない）
+- confidence が high 以外なら、concern に不安な点を1文で書く。high なら concern は空文字`;
+const subjects=()=>S.settings?.subjects?.length?S.settings.subjects:[...new Set(Object.values(S.problems).map(p=>p.subject).filter(Boolean))];
+const META=()=>S.settings?.meta||{};
+const fy=(d=new Date())=>d.getMonth()<3?d.getFullYear()-1:d.getFullYear();
+const curYear=()=>S.settings?.year||'';
+const visSubs=()=>{const y=curYear(),M=META();return subjects().filter(s=>!y||!M[s]?.year||+M[s].year===+y)};
+const daysTo=d=>Math.round((new Date(d)-new Date(today()))/864e5);
+const md=d=>{const[,m,x]=String(d).split('-').map(Number);return`${m}/${x}`};
+const okDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d);
+const norm=x=>String(x||'').normalize('NFKC').replace(/[（(][^）)]*[）)]/g,'').replace(/[\s・]/g,'').replace(/\d+$/,'').toLowerCase();
+function upcoming(){const L=[],M=META();visSubs().forEach(s=>['中間','期末'].forEach(t=>{const d=M[s]?.exam?.[t];if(okDate(d)&&daysTo(d)>=0)L.push({s,t,d,n:daysTo(d)})}));return L.sort((a,b)=>a.n-b.n)}
+function uniqName(n,L){if(!L.includes(n))return n;let k=2;while(L.includes(`${n}（${k}）`))k++;return`${n}（${k}）`}
+let tt=0;const toast=m=>{const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',3000)};
+const status=t=>$('status').textContent=t;
+
+/* ---------- 保存 ---------- */
+const saveLocal=()=>{try{localStorage.setItem(LK,JSON.stringify(S))}catch(e){toast('この端末に保存できませんでした')}};
+const q=(k,fn)=>{const p=(qs[k]||Promise.resolve()).then(fn).catch(e=>toast(e?.code==='quota_exceeded'?'保存容量がいっぱいです':'保存できませんでした'));qs[k]=p;return p};
+function put(id,data){if(!ready)return toast('まだ読み込み中です');S.problems={...S.problems,[id]:data};render();if(mode==='remote')q(id,()=>dbr.doc(`${base}/main/problems/${id}`).set(data));else saveLocal()}
+function del(id){if(!ready)return;const o={...S.problems};delete o[id];S.problems=o;render();if(mode==='remote')q(id,()=>dbr.doc(`${base}/main/problems/${id}`).delete());else saveLocal()}
+function putExam(id,data){S.exams={...S.exams,[id]:data};if(mode==='remote')q('ex'+id,()=>dbr.doc(`${base}/main/exams/${id}`).set(data));else saveLocal()}
+function putSettings(s){if(!ready)return;S.settings=s;render();if(mode==='remote')q('settings',()=>dbr.doc(base+'/settings').set(s));else saveLocal()}
+/* ---------- デモモード（Claudeの外で開いたとき） ---------- */
+const DEMO_POOL={
+ '力学':[
+  ['等加速度運動','初速度 $v_0=10\\,\\mathrm{m/s}$ で鉛直上向きに投げ上げた小球が、最高点に達するまでの時間を求めよ。$g=9.8\\,\\mathrm{m/s^2}$ とする。','$t=v_0/g\\approx1.0\\,\\mathrm{s}$','最高点では速度が 0 になるので $0=v_0-gt$ より $t=v_0/g=10/9.8\\approx1.0\\,\\mathrm{s}$。'],
+  ['運動量保存','質量 $m$、速さ $v$ の小球が、静止している質量 $2m$ の小球に衝突して一体となった。衝突後の速さを求めよ。','$v/3$','運動量保存より $mv=(m+2m)V$、よって $V=v/3$。'],
+  ['円運動','長さ $L$ の糸につけた質量 $m$ のおもりが、なめらかな水平面上で速さ $v$ の等速円運動をしている。糸の張力を求めよ。','$mv^2/L$','向心力が張力なので $T=mv^2/L$。'],
+  ['仕事とエネルギー','なめらかな斜面を高さ $h$ だけすべり下りた物体の速さを求めよ。初速度は 0 とする。','$\\sqrt{2gh}$','力学的エネルギー保存より $mgh=\\frac12mv^2$、よって $v=\\sqrt{2gh}$。']],
+ '電磁気学':[
+  ['ガウスの法則','半径 $a$ の球面上に電荷 $Q$ が一様に分布している。中心から距離 $r\\,(r>a)$ の点の電場の大きさを求めよ。','$\\dfrac{Q}{4\\pi\\varepsilon_0 r^2}$','半径 $r$ の球面にガウスの法則を使うと $E\\cdot4\\pi r^2=Q/\\varepsilon_0$。'],
+  ['コンデンサー','極板面積 $S$、間隔 $d$ の平行板コンデンサーの極板間に、比誘電率 $\\varepsilon_r$ の誘電体を満たした。電気容量を求めよ。','$\\varepsilon_r\\varepsilon_0 S/d$','真空のときの $\\varepsilon_0S/d$ が $\\varepsilon_r$ 倍になる。'],
+  ['アンペールの法則','単位長さあたり $n$ 回巻いた十分長いソレノイドに電流 $I$ を流した。内部の磁束密度を求めよ。','$\\mu_0 nI$','長方形の経路にアンペールの法則を使うと $BL=\\mu_0nLI$。'],
+  ['電磁誘導','磁束密度 $B$ の一様な磁場に垂直な面内で、長さ $L$ の導体棒が速さ $v$ で動いている。誘導起電力の大きさを求めよ。','$vBL$','単位時間に棒が横切る磁束は $BLv$。']],
+ '線形代数':[
+  ['固有値','行列 $A=\\begin{pmatrix}4&1\\\\2&3\\end{pmatrix}$ の固有値を求めよ。','$2,\\ 5$','$\\det(A-\\lambda E)=\\lambda^2-7\\lambda+10=(\\lambda-2)(\\lambda-5)$。'],
+  ['行列式','$\\begin{vmatrix}2&0&1\\\\1&3&0\\\\0&1&1\\end{vmatrix}$ を求めよ。','$7$','第1行で展開すると $2(3-0)-0+1(1-0)=7$。'],
+  ['連立方程式','$x+2y=5,\\ 3x-y=1$ を行列を使って解け。','$x=1,\\ y=2$','係数行列の逆行列を掛けるか、掃き出し法で求める。'],
+  ['内積','ベクトル $\\boldsymbol a=(1,2,2)$ と $\\boldsymbol b=(2,0,1)$ のなす角を $\\theta$ とするとき、$\\cos\\theta$ を求めよ。','$\\dfrac{4}{3\\sqrt5}$','$\\boldsymbol a\\cdot\\boldsymbol b=4$、$|\\boldsymbol a|=3$、$|\\boldsymbol b|=\\sqrt5$。']]};
+const demoPick=(subj,n,off)=>{const P=DEMO_POOL[subj]||DEMO_POOL['力学'];return Array.from({length:n},(_,i)=>{const[t,x,a,s]=P[(i+off)%P.length];return{topic:t,text:x,answer:a,solution:s,confidence:i===1?'medium':'high',concern:i===1?'（デモ）答えに自信がないときは、このように注意書きが付きます。':''}})};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const DEMO=Object.assign(async(prompt,o={})=>{const t='（デモ版の見本の回答です。Claudeの中で開くと、この問題に合わせて本物のAIが答えます。）\n\nこの問題では、まず何が保存されるか（エネルギー、運動量、電荷など）を確認し、その式を立ててから未知数について解くのが基本です。解き方の中で分からない式変形があれば、その行を指して質問すると、より具体的に答えます。';let s='';for(const c of t){if(o.signal?.aborted)throw{code:'cancelled'};s+=c;o.onText?.({text:s});await wait(12)}return{text:s,truncated:false}},{
+ limits:async()=>({maxPromptBytes:262144,images:{maxCount:5}}),
+ json:async(p)=>{await wait(700);const subj=(p.match(/「(.+?)」/)||[])[1]||'力学';
+  if(p.includes('小問ごとに分けて'))return demoPick(subj,2,1).map(x=>({topic:x.topic,text:x.text,answer:x.answer}));
+  if(p.includes('read にする')){const pts=+(p.match(/(\d+) 点満点/)||[])[1]||25;return{read:'（デモ）読み取り結果の例：運動方程式を立て、$v=\\sqrt{2gh}$ を導いている。',score:Math.round(pts*.7),verdict:'part',comment:'（デモの採点例）式の立て方は合っています。最後の数値の代入で単位が抜けているので、答えに単位を付けましょう。'}}
+  if(p.includes('学生の答案を採点'))return{verdict:'part',comment:'（デモの採点例）考え方は合っています。途中の符号を一か所まちがえているので、もう一度確かめましょう。'};
+  if(p.includes('模擬問題を'))return demoPick(subj,+(p.match(/模擬問題を(\d+)問/)||[])[1]||3,2);
+  if(p.includes('類題を'))return demoPick(subj,+(p.match(/類題を(\d+)問/)||[])[1]||3,3);
+  if(p.includes('別の人が作った解答'))return{agree:true,note:'（デモ）見本の確認結果です。',answer:(p.match(/元の解答: (.*)/)||[])[1]||'',solution:(p.match(/元の解き方: ([\s\S]*?)\n元の解答者/)||[])[1]||''};
+  if(p.includes('この答えに至る解き方'))return{solution:'（デモ）直した答えに合わせた解き方の見本です。Claudeの中で開くと、本物の解き方を書き直します。',doubt:''};
+  return{answer:'（デモ）見本の答え',solution:'（デモ）見本の解き方です。Claudeの中で開くと、この問題を実際に解きます。',confidence:'medium',concern:'デモ版のため、見本の答えです。'}}});
+function demoSeed(){const Y=fy(),T=n=>addDays(n),now=Date.now(),P={},H=(...r)=>r.map((x,i)=>({d:T(-12+i*3),r:x}));let k=0;
+ const add=(subj,term,i,o)=>{const[t,x,a,s]=DEMO_POOL[subj][i];P['d'+(k++)]={subject:subj,term,topic:t,text:x,answer:a,solution:s,kind:'past',created:now-k*1000,box:0,due:T(0),hist:[],...o}};
+ add('力学','期末',0,{box:3,due:T(4),hist:H('ng','ok','ok')});add('力学','期末',1,{box:1,due:T(0),hist:H('ng','part')});add('力学','中間',2,{box:2,due:T(2),hist:H('ok','part','ok')});add('力学','期末',3,{});
+ add('電磁気学','期末',0,{box:0,due:T(0),hist:H('ng','ng')});add('電磁気学','期末',1,{box:2,due:T(5),hist:H('part','ok')});add('電磁気学','中間',2,{box:1,due:T(0),hist:H('ok','ng','part')});
+ add('線形代数','期末',0,{box:4,due:T(9),hist:H('ok','ok','ok','ok')});add('線形代数','期末',1,{box:1,due:T(1),hist:H('part','ng')});
+ const g=demoPick('電磁気学',2,3);P['g1']={subject:'電磁気学',term:'期末',...g[1],conf:'medium',concern:g[1].concern,aiAns:true,kind:'gen',parent:'d4',created:now,box:0,due:T(0),hist:[]};
+ return{settings:{subjects:['力学','電磁気学','線形代数'],year:Y,meta:{'力学':{year:Y,exam:{'中間':'','期末':T(23)}},'電磁気学':{year:Y,exam:{'期末':T(9)}},'線形代数':{year:Y,exam:{'期末':T(30)}}}},problems:P,
+  exams:{e1:{subject:'力学',term:'中間',at:now-6*864e5,n:4,score:62,max:100,mins:48},e2:{subject:'電磁気学',term:'期末',at:now-2*864e5,n:3,score:71,max:100,mins:40}}}}
+
+let demo=false;
+async function init(){
+ let db=null,user=null,id=null;
+ if(!window.claude?.use){demo=true;sample=DEMO;imgOK=true;mode='local';try{const j=JSON.parse(localStorage.getItem(LK)||'null');S=j?{settings:j.settings||null,problems:j.problems||{},exams:j.exams||{}}:demoSeed()}catch(e){S=demoSeed()}saveLocal();ready=true;$('demo').hidden=false;status('');render();return}
+ if(window.claude?.use){
+  window.claude.use('sample').then(async s=>{sample=s;if(s){const l=await s.limits().catch(()=>null);imgOK=!!l?.images;if(l?.images){$('ilim').textContent=`一度に${l.images.maxCount}枚まで。ページごとに撮ると読み取りが正確になります。`}}render()}).catch(()=>{});
+  window.claude.use('assets').then(a=>assets=a).catch(()=>{});
+  try{[db,user]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);id=user?await user.id():null}catch(e){}
+ }
+ if(db&&id){mode='remote';dbr=db;base='data/users/'+id;subscribe()}
+ else{mode='local';try{const j=JSON.parse(localStorage.getItem(LK)||'null');if(j)S={settings:j.settings||null,problems:j.problems||{},exams:j.exams||{}}}catch(e){}ready=true;status('この端末のブラウザに保存します（端末間の同期とAI機能は、Claudeのアプリで開いたときに使えます）');render()}
+}
+function subscribe(){const got={s:0,p:0};
+ const tm=setTimeout(()=>{if(!ready){ready=true;status('サーバーに届きません。表示が古い可能性があります');render()}},10000);
+ const done=(k,sn)=>{if(!sn.metadata.fromCache)got[k]=1;if(got.s&&got.p){if(!ready)clearTimeout(tm);ready=true;status('')}render()};
+ const err=()=>{clearTimeout(tm);ready=true;status('同期が止まりました。しばらくしてから開き直してください');render()};
+ dbr.doc(base+'/settings').onSnapshot(s=>{S.settings=s.exists?{...s.data()}:null;done('s',s)},err);
+ dbr.doc(base+'/main').collection('exams').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S.exams=o;if(tab==='exam')renderExam()},()=>{});
+ dbr.doc(base+'/main').collection('problems').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S.problems=o;done('p',s);if(sheet?.type==='prob'&&!sheet.busy)refreshSheetMeta()},err);
+}
+
+/* ---------- 数式 ---------- */
+function math(el,text){el.textContent=String(text??'');if(window.renderMathInElement)try{renderMathInElement(el,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},{left:'$',right:'$',display:false},{left:'\\(',right:'\\)',display:false}],throwOnError:false})}catch(e){}}
+const mathAll=root=>root.querySelectorAll('[data-math]').forEach(el=>{const p=S.problems[el.dataset.math],f=el.dataset.f||'text';math(el,f==='found'?found[+el.dataset.i]?.text:p?.[f])});
+
+/* ---------- 復習の間隔 ---------- */
+const IV=[1,3,7,14,30,60];
+const stats=p=>{const h=p.hist||[];return{n:h.length,ok:h.filter(x=>x.r==='ok').length,part:h.filter(x=>x.r==='part').length,ng:h.filter(x=>x.r==='ng').length}};
+const isDue=p=>!p.due||p.due<=today();
+const soonOf=(p,U)=>{const u=U.find(u=>u.s===p.subject&&u.n<=14&&(!p.term||p.term===u.t));return u?u.n:null};
+function todays(){const U=upcoming(),T=today();return Object.entries(S.problems).map(([id,p])=>{const soon=soonOf(p,U),due=isDue(p),extra=!due&&soon!=null&&(p.box||0)<3&&(p.hist?.at(-1)?.d!==T);return{id,p,soon,due,extra}}).filter(x=>x.due||x.extra)}
+function rate(id,r){const p=S.problems[id];if(!p)return;const box=p.box||0;let nb=box,due;
+ if(r==='ok'){nb=Math.min(box+1,IV.length);due=addDays(IV[nb-1])}else if(r==='part'){nb=Math.max(1,box);due=addDays(2)}else{nb=0;due=addDays(1)}
+ put(id,{...p,box:nb,due,hist:[...(p.hist||[]),{d:today(),r}].slice(-30)});return due}
+
+/* ---------- 画面 ---------- */
+function render(){
+ document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-current',String(b.dataset.k===tab)));
+ ['home','import','exam','list'].forEach(k=>$('v-'+k).hidden=tab!==k);
+ if(tab==='home')renderHome();else if(tab==='import')renderImport();else if(tab==='exam')renderExam();else renderList()}
+function renderHome(){
+ const needOnb=ready&&!subjects().length;$('onb').hidden=!needOnb;
+ const P=Object.entries(S.problems),due=todays(),ex=due.filter(x=>x.extra).length;
+ $('dueN').innerHTML=`${due.length}<small>問</small>`;$('startBtn').disabled=!due.length;
+ const past=P.filter(([,p])=>p.kind!=='gen').length,gen=P.length-past;
+ $('dueSay').textContent=!P.length?'まずは「取り込む」から過去問を入れましょう。':due.length?`過去問 ${past} 問、類題 ${gen} 問のうち、今日解き直す問題です。${ex?`試験が近いので、まだ身についていない問題を ${ex} 問加えています。`:''}`:`今日の分は終わりです。次の復習は${nextDue()}。`;
+ const T={};P.forEach(([,p])=>{const k=(p.subject||'')+'｜'+(p.topic||'その他'),s=stats(p);T[k]=T[k]||{n:0,ok:0,part:0,ng:0};T[k].n+=s.n;T[k].ok+=s.ok;T[k].part+=s.part;T[k].ng+=s.ng});
+ const W=Object.entries(T).filter(([,v])=>v.n>=2).map(([k,v])=>[k,(v.ok+v.part*.5)/v.n]).sort((a,b)=>a[1]-b[1]).slice(0,5);
+ $('weak').innerHTML=W.length?W.map(([k,a])=>{const[s,t]=k.split('｜');return`<li><span>${esc(t)}<span class="help" style="margin-left:6px">${esc(s)}</span></span><span>正答 ${Math.round(a*100)}%</span></li>`}).join(''):'<li class="help">2回以上解いた単元が出てくると、ここに正答率の低い順に並びます。</li>';
+ drawYear();const U=upcoming();
+ $('exams').innerHTML=U.length?`<ul class="elist">${U.slice(0,6).map(u=>{const L=P.filter(([,p])=>p.subject===u.s&&(!p.term||p.term===u.t)),k=L.filter(([,p])=>(p.box||0)<3).length,per=k?Math.ceil(k/Math.max(1,u.n)):0;
+  return`<li><span><b>${esc(u.s)}</b>　${esc(u.t)}試験 <span class="help">${md(u.d)}</span></span><span class="d${u.n>14?' far':''}">${u.n===0?'今日':`あと${u.n}日`}</span><span class="s">${L.length?`この試験の問題 ${L.length}問・まだ身についていない ${k}問${per?`・1日 ${per}問ずつで間に合います`:''}`:'まだ問題がありません。「取り込む」か「模試」で問題を入れましょう'}</span></li>`}).join('')}</ul>`
+  :`<div class="empty" style="margin-bottom:24px">${visSubs().length?'試験日を入れると、試験までの日数と、1日に解く問題の数がここに出ます。':'科目を登録すると、試験日を入れられます。'}</div>`;
+ $('subs').innerHTML=visSubs().map(s=>{const L=P.filter(([,p])=>p.subject===s);if(!L.length)return'';const st=L.reduce((a,[,p])=>{const x=stats(p);a.n+=x.n;a.ok+=x.ok;a.part+=x.part;a.ng+=x.ng;return a},{n:0,ok:0,part:0,ng:0}),d=L.filter(([,p])=>isDue(p)).length,w=v=>st.n?(v/st.n*100).toFixed(1)+'%':'0';
+  return`<button class="sub" data-a="gosub" data-k="${esc(s)}"><b>${esc(s)}</b><div class="m">${L.length}問・今日 ${d}問${st.n?`・正答 ${Math.round((st.ok+st.part*.5)/st.n*100)}%`:''}</div><div class="acc"><i style="width:${w(st.ok)};background:var(--ok)"></i><i style="width:${w(st.part)};background:var(--mid)"></i><i style="width:${w(st.ng)};background:var(--red)"></i></div></button>`}).join('')||'<div class="empty">まだ問題がありません。</div>';
+ $('saveMode').checked=!!S.settings?.save;$('saveBox').hidden=!sample;
+ $('homeNote').textContent=sample?'類題・解答・採点はClaudeが作ります。間違っていることもあるので、注意書きの付いた答えは特に、教科書や講義資料と照らし合わせて使ってください。':'この環境ではAIの機能（読み取り・類題・採点）は使えません。問題の手入力と復習の管理はできます。'}
+function drawYear(){const M=META(),Y=[...new Set([...Object.values(M).map(m=>+m.year).filter(Boolean),...(curYear()?[+curYear()]:[])])].sort((a,b)=>b-a);
+ $('ybar').hidden=!Y.length;if(!Y.length)return;const v=String(curYear());$('ysel').innerHTML=`<option value="">すべての年度</option>`+Y.map(y=>`<option value="${y}"${String(y)===v?' selected':''}>${y}年度</option>`).join('')}
+function nextDue(){const d=Object.values(S.problems).map(p=>p.due).filter(Boolean).sort()[0];if(!d)return'未定';const n=Math.round((new Date(d)-new Date(today()))/864e5);return n<=1?'明日':`${n}日後`}
+const subOpts=(v,all)=>(all?`<option value="">すべての科目</option>`:(subjects().length?'':'<option value="">（科目を登録してください）</option>'))+visSubs().map(s=>`<option${s===v?' selected':''}>${esc(s)}</option>`).join('');
+function renderImport(){const v=$('isub').value||S.settings?.lastSub||subjects()[0];$('isub').innerHTML=subOpts(v);if(!renderImport.t&&S.settings){$('iterm').value=S.settings.lastTerm??'期末';renderImport.t=1}
+ $('ithumbs').innerHTML=pics.map((f,i)=>`<div><img src="${f.url}" alt="取り込む写真${i+1}"><button data-a="rmpic" data-k="${i}" aria-label="この写真を外す">×</button></div>`).join('');
+ $('exBtn').disabled=!sample||(!pics.length&&!$('itext').value.trim());$('ifile').closest('label').hidden=!imgOK;
+ if(!sample)$('exMsg').textContent='この環境では読み取りが使えません。「そのまま1問として保存」を使ってください。'}
+function renderList(){const s=$('lsub').value,tm=$('lterm').value,qv=$('lq').value.trim().toLowerCase();$('lsub').innerHTML=subOpts(s,true);
+ const L=Object.entries(S.problems).filter(([,p])=>(!s||p.subject===s)&&(!tm||(tm==='-'?!p.term:p.term===tm))&&(!qv||(p.topic||'').toLowerCase().includes(qv)||(p.text||'').toLowerCase().includes(qv))).sort((a,b)=>(b[1].created||0)-(a[1].created||0));
+ $('lcount').textContent=`${L.length}問`;
+ $('plist').innerHTML=L.slice(0,200).map(([id,p])=>{const st=stats(p);return`<li><button class="pitem" data-a="open" data-id="${esc(id)}"><span class="tg${p.kind==='gen'?' gen':''}">${p.kind==='gen'?'類題':'過去問'}</span><span class="bd"><span class="t">${esc(p.topic||'単元なし')}<span class="help" style="margin-left:8px;font-weight:500">${esc(p.subject||'')}${p.term?'・'+esc(p.term):''}</span></span><div class="x math" data-math="${esc(id)}"></div><div class="m">${st.n?`${st.n}回・正解${st.ok}`:'未挑戦'}・${isDue(p)?'今日復習':'次は'+esc(p.due)}${p.conf&&p.conf!=='high'?'・<span style="color:var(--mid);font-weight:700">答えに注意</span>':''}</div></span></button></li>`}).join('')||'<li class="empty">問題がありません。</li>';
+ mathAll($('plist'))}
+
+/* ---------- 取り込み ---------- */
+async function extract(){if(!$('isub').value)return toast('先に科目を登録してください');const subj=$('isub').value,txt=$('itext').value.trim();if(!sample)return;
+ const btn=$('exBtn');btn.disabled=true;$('exMsg').textContent='読み取っています…（数十秒かかることがあります）';
+ const prompt=`あなたは大学の試験問題を整理するアシスタントです。${pics.length?`添付の画像${pics.length}枚`:'下の文章'}は「${subj}」の${$('iterm').value?$('iterm').value+'試験の':''}過去問です。含まれている問題を、小問ごとに分けて正確に書き起こしてください。
+- 大問の前提（共通の設定や図の説明）は、各小問の文頭に入れて、その小問だけで解けるようにする
+- 数式は LaTeX で、文中は $...$、独立した式は $$...$$ で書く
+- 図やグラフが必要な問題は、図の内容を「[図: …]」として文章で説明する
+- 画像に解答や配点が書かれていれば answer に入れ、なければ null
+- 読めない部分は「[判読不能]」と書き、推測で埋めない
+出力は JSON 配列のみ。例: [{"topic":"留数定理","text":"$\\\\int_0^{2\\\\pi}\\\\frac{d\\\\theta}{2+\\\\cos\\\\theta}$ を求めよ。","answer":null}]
+topic は単元名を10文字程度で。${txt?`\n\n--- 文章 ---\n${txt.slice(0,20000)}`:''}`;
+ try{const r=await sample.json(prompt,{images:pics.length?pics.map(p=>p.file):undefined,modelTier:'default'});
+  if(!Array.isArray(r)||!r.length)throw{code:'empty'};
+  found=r.filter(x=>x&&x.text).map(x=>({topic:String(x.topic||'').slice(0,40),text:String(x.text),answer:x.answer?String(x.answer):'',on:true}));
+  $('exMsg').textContent=`${found.length}問を読み取りました。確認して保存してください。`;drawFound()}
+ catch(e){$('exMsg').textContent=errText(e,'読み取れませんでした。写真を明るく、まっすぐ撮り直すと読み取りやすくなります。')}
+ finally{btn.disabled=false}}
+function drawFound(){$('found').innerHTML=found.map((f,i)=>`<div class="fitem"><div class="hd"><input type="checkbox" data-fi="${i}" data-f="on"${f.on?' checked':''} aria-label="${i+1}問目を保存する"><input type="text" data-fi="${i}" data-f="topic" value="${esc(f.topic)}" aria-label="単元"></div><textarea data-fi="${i}" data-f="text" aria-label="問題文">${esc(f.text)}</textarea><div class="pv math" data-math="x" data-f="found" data-i="${i}"></div>${f.answer?`<p class="help">画像にあった解答：${esc(f.answer)}</p>`:''}</div>`).join('');
+ $('saveRow').hidden=!found.length;mathAll($('found'))}
+async function saveFound(){if(!$('isub').value)return toast('先に科目を登録してください');const subj=$('isub').value,ok=found.filter(f=>f.on&&f.text.trim());if(!ok.length)return toast('保存する問題を選んでください');
+ let photos=[];if(assets&&pics.length){try{for(const p of pics){const r=await assets.upload(p.file);photos.push(r.id)}}catch(e){photos=[]}}
+ const now=Date.now(),term=$('iterm').value;ok.forEach((f,i)=>put(newId()+i,{subject:subj,term,topic:f.topic,text:f.text,answer:f.answer||'',solution:'',kind:'past',photos,created:now+i,box:0,due:today(),hist:[]}));
+ putSettings({...(S.settings||{}),subjects:subjects(),lastSub:subj,lastTerm:term});toast(`${ok.length}問を保存しました（${term||'試験の指定なし'}）。今日の復習に入っています`);found=[];pics=[];$('itext').value='';$('found').innerHTML='';$('saveRow').hidden=true;$('exMsg').textContent='';render()}
+function errText(e,fallback){return{not_granted:'Claudeの使用が許可されていません。',rate_limited:'Claudeの使用回数の上限に達しました。しばらくしてから試してください。',session_expired:'もう一度サインインしてください。',image_rejected:'この画像は使えません。別の写真を選んでください。',refused:'この内容には答えられませんでした。',invalid_json:'うまく読み取れませんでした。もう一度試してください。',cancelled:'止めました。'}[e?.code]||fallback}
+
+/* ---------- 問題の画面 ---------- */
+function open(id,inQueue){sheet={type:'prob',id,inQueue,show:false,it:{strokes:[],h:300}};undo=[];$('sheet').classList.add('open');drawProb()}
+function close(){sheet?.ctl?.abort();sheet=null;$('sheet').classList.remove('open');queue=[];render()}
+function drawProb(){const p=S.problems[sheet.id];if(!p){close();return}const st=stats(p),qi=sheet.inQueue?queue.indexOf(sheet.id):-1;
+ $('panel').innerHTML=`<div class="ph"><span class="tt">${qi>=0?`復習 ${qi+1} / ${queue.length}`:esc(p.subject)}${p.term?`・${esc(p.term)}`:''}　${esc(p.topic||'')}</span><button class="x" data-a="close" aria-label="閉じる">×</button></div>
+ ${qi>=0?`<div class="prog"><i style="width:${(qi/queue.length*100).toFixed(0)}%"></i></div>`:''}
+ <div class="q math" id="ptext"></div>
+ <div class="help" style="margin-top:6px">${p.kind==='gen'?'Claudeが作った類題':'過去問'}・${st.n?`これまで ${st.n} 回（できた ${st.ok}・あいまい ${st.part}・できなかった ${st.ng}）`:'まだ解いていません'}${p.photos?.length?`・<a href="/_blob/${encodeURIComponent(p.photos[0])}" target="_blank" rel="noopener">元の写真</a>`:''}</div>
+ <div id="ansArea"></div>
+ <div class="row" style="margin-top:12px" id="ansBtns"></div>
+ <div class="rate" id="rateRow" hidden><button data-a="rate" data-v="ok">できた</button><button data-a="rate" data-v="part">あいまい</button><button data-a="rate" data-v="ng">できなかった</button></div>
+ <div class="box"><h3>自分の答えを採点してもらう</h3><p class="help" style="margin:0 0 4px">解答欄にペンで書くか、文字や写真で答えを出して採点してもらえます。</p><div class="rt" id="rtools"></div>
+  <div class="cwrap"><span class="lbl">解答欄（ペンで書けます）</span><canvas id="rcv" aria-label="手書きの解答欄。ペンで書けます"></canvas></div><div class="iacts"><button data-a="rmore">＋ 余白を増やす</button><button data-a="rclear">この欄を消す</button></div>
+  <label for="myans">文字で書く（任意）</label><textarea id="myans" placeholder="答えや途中式を文字で書く" style="min-height:70px"></textarea>
+  <div class="row" style="margin-top:8px">${imgOK?`<label class="btn line upl" for="myimg" style="margin:0">答案の写真<input id="myimg" type="file" accept="image/*"></label><span class="help" id="myimgName"></span>`:''}<button class="btn" data-a="grade" ${sample?'':'disabled'}>採点する</button></div><div id="gradeOut"></div></div>
+ <div class="box"><h3>類題を作る</h3><div class="gen"><div><label for="gn" style="margin-top:0">問題数</label><select id="gn"><option>1</option><option selected>3</option><option>5</option></select></div><div><label for="gd" style="margin-top:0">難しさ</label><select id="gd"><option value="易">やさしめ</option><option value="同" selected>同じくらい</option><option value="難">難しめ</option></select></div><button class="btn red" data-a="generate" ${sample?'':'disabled'}>類題を作る</button></div><div id="genOut"></div></div>
+ <div class="box"><h3>わからないところを質問する</h3><div class="row"><input id="askq" placeholder="例：なぜここで留数を使うの？" style="flex:1;min-width:200px"><button class="btn" data-a="ask" ${sample?'':'disabled'}>質問</button></div><div class="math ans" id="askOut" hidden></div></div>
+ <div class="box"><h3>編集</h3><div class="row" style="align-items:flex-end"><div style="flex:1;min-width:160px"><label for="etopic" style="margin-top:0">単元</label><input id="etopic" value="${esc(p.topic||'')}"></div><div style="flex:0 1 150px"><label for="eterm" style="margin-top:0">試験</label><select id="eterm">${[['期末','期末'],['中間','中間'],['','指定なし']].map(([v,l])=>`<option value="${v}"${(p.term||'')===v?' selected':''}>${l}</option>`).join('')}</select></div></div><label for="etext">問題文</label><textarea id="etext">${esc(p.text)}</textarea><label for="eans">答え</label><textarea id="eans" style="min-height:60px">${esc(p.answer||'')}</textarea><div class="row" style="margin-top:10px"><button class="btn line" data-a="saveedit">変更を保存</button><button class="btn line" data-a="delprob" style="color:var(--red)">この問題を削除</button></div></div>`;
+ math($('ptext'),p.text);drawAns();setupCanvas($('rcv'),sheet.it,$('panel'),null);drawRtools();
+ const f=$('myimg');if(f)f.addEventListener('change',()=>{$('myimgName').textContent=f.files[0]?.name||''})}
+function drawAns(){const p=S.problems[sheet.id],has=p.answer||p.solution;
+ $('ansArea').innerHTML=sheet.show&&has?`<div class="ans"><h3>答え</h3><div class="math" id="pa"></div>${p.solution?`<h3 style="margin-top:12px">解き方</h3><div class="math" id="ps"></div>`:''}${p.conf&&p.conf!=='high'&&!p.userFixed?`<div class="caution"><b>${p.conf==='low'?'この答えは不確かです':'この答えには少し不安があります'}</b>${p.concern?`：<span class="math" id="pc"></span>`:''}<div class="row" style="margin-top:8px"><button class="btn line" data-a="verify" ${sample?'':'disabled'}>最上位モデルで確かめる</button></div></div>`:''}${p.verified&&!p.userFixed?`<p class="warn" style="color:var(--ok);font-weight:700">${esc(p.verifyNote||'最上位モデルで確かめました。')}</p>${p.prevAnswer?`<p class="warn">直す前の答え：<span class="math" id="pp"></span></p>`:''}`:''}${p.aiAns&&!p.verified&&!p.userFixed&&(!p.conf||p.conf==='high')?'<p class="warn">Claudeが作った解答です。</p>':''}${p.userFixed?`<p class="warn" style="color:var(--ok);font-weight:700">あなたが直した答えです。${p.fixNote?'（'+esc(p.fixNote)+'）':''}</p>${p.solStale?'<p class="warn">解き方は、直す前の答えのものです。</p>':''}${p.prevAnswer?`<p class="warn">直す前の答え：<span class="math" id="pp"></span></p>`:''}`:''}<div class="row" style="margin-top:10px"><button class="btn line" data-a="fixopen">答えが間違っている</button></div><div id="fixBox"></div></div>`:'';
+ if(sheet.show&&has){math($('pa'),p.answer||'（解き方を見てください）');if(p.solution)math($('ps'),p.solution);if($('pc'))math($('pc'),p.concern);if($('pp'))math($('pp'),p.prevAnswer)}
+ $('ansBtns').innerHTML=!sheet.show?(has?`<button class="btn" data-a="reveal">答えを見る</button>`:`<button class="btn" data-a="solve" ${sample?'':'disabled'}>Claudeに解答を作ってもらう</button>`)+(has?'':'<span class="help">この問題にはまだ答えがありません</span>'):'';
+ $('rateRow').hidden=!(sheet.show||!has)}
+function refreshSheetMeta(){}
+/* ---------- 科目と試験日 ---------- */
+const yearOpts=v=>{const f=fy();return`<option value="">年度なし</option>`+[f-3,f-2,f-1,f,f+1].map(y=>`<option value="${y}"${+v===y?' selected':''}>${y}年度</option>`).join('')};
+function openSubs(){sheet={type:'subs'};undo=[];$('sheet').classList.add('open');drawSubs()}
+function saveMeta(L,M,extra){putSettings({...(S.settings||{}),subjects:L,meta:M,...(extra||{})})}
+function drawSubs(){const L=subjects(),M=META(),y=curYear(),cnt=s=>Object.values(S.problems).filter(p=>p.subject===s).length;
+ const order=[...L].sort((a,b)=>(+(M[b]?.year||0))-(+(M[a]?.year||0))||a.localeCompare(b,'ja'));
+ $('panel').innerHTML=`<div class="ph"><h2 style="margin:0">科目と試験日</h2><button class="x" data-a="close" aria-label="閉じる">×</button></div>
+ <p class="help" style="margin-top:0">試験日を入れると、「今日」に試験までの日数が出ます。試験の2週間前からは、まだ身についていない問題も復習に加わります。変更はすぐ保存されます。</p>
+ <div class="row"><button class="btn" data-a="ttopen">時間割アプリから読み込む</button></div>
+ ${order.length?order.map(n=>{const m=M[n]||{},e=m.exam||{},hide=y&&m.year&&+m.year!==+y;return`<div class="srow"${hide?' style="opacity:.6"':''}><div class="hd"><b>${esc(n)}</b><span class="row" style="gap:6px"><span class="help">${cnt(n)}問</span><button class="btn line" style="min-height:40px;font-size:14px;color:var(--red)" data-a="rmsub" data-k="${esc(n)}">外す</button></span></div>
+  <div class="g"><div><label>年度</label><select data-sm="year" data-s="${esc(n)}" aria-label="${esc(n)}の年度">${yearOpts(m.year)}</select></div><div><label>中間試験</label><input type="date" data-sm="中間" data-s="${esc(n)}" value="${esc(okDate(e['中間'])?e['中間']:'')}" aria-label="${esc(n)}の中間試験の日"></div><div><label>期末試験</label><input type="date" data-sm="期末" data-s="${esc(n)}" value="${esc(okDate(e['期末'])?e['期末']:'')}" aria-label="${esc(n)}の期末試験の日"></div></div></div>`}).join(''):'<p class="empty" style="margin-top:12px">まだ科目がありません。</p>'}
+ <div class="srow"><b>科目を追加</b><div class="g"><div style="grid-column:span 2"><label for="sAdd">科目名</label><input id="sAdd" placeholder="例：線形代数"></div><div><label for="sAddY">年度</label><select id="sAddY">${yearOpts(y||fy())}</select></div></div><div class="row" style="margin-top:8px"><button class="btn" data-a="subadd">追加</button></div><div id="dupBox"></div></div>`}
+function dupPrompt(box,name,year,onSame,onNew){const M=META(),ex=M[name]?.year,alt=uniqName(`${name}（${year||fy()}年度）`,subjects());
+ box.innerHTML=`<div class="dupw"><b>「${esc(name)}」という科目はすでにあります${ex?`（${esc(ex)}年度）`:''}。</b><div class="help" style="margin:4px 0 8px">同じ科目ですか？ 別の科目なら「${esc(alt)}」という名前で追加します。</div><div class="row"><button class="btn line" data-dup="same">同じ科目なので追加しない</button><button class="btn" data-dup="new">別の科目として追加</button></div></div>`;
+ box.querySelector('[data-dup=same]').onclick=()=>{box.innerHTML='';onSame()};box.querySelector('[data-dup=new]').onclick=()=>{box.innerHTML='';onNew(alt)}}
+function addSubject(name,year){const L=subjects(),M={...META()};L.push(name);if(year)M[name]={...(M[name]||{}),year:+year};saveMeta([...new Set(L)],M,{lastSub:name});return name}
+/* ---------- 時間割アプリから ---------- */
+function openTT(){sheet={type:'tt',rows:null};$('sheet').classList.add('open');drawTT()}
+function parseCode(t){t=String(t||'').replace(/\s+/g,'');if(!t.startsWith('JKW1.'))throw new Error('時間割アプリの「類題メーカーに送る」でコピーしたコードを貼り付けてください');
+ let j;try{const bin=atob(t.slice(5)),by=Uint8Array.from(bin,c=>c.charCodeAt(0));j=JSON.parse(new TextDecoder().decode(by))}catch(e){throw new Error('コードが途中で切れているようです。もう一度コピーして貼り付けてください')}
+ const year=+j?.year;if(!Array.isArray(j?.c)||!Number.isInteger(year)||year<2000||year>2100)throw new Error('コードの内容を読めませんでした');
+ const rows=[],seen=new Set();j.c.slice(0,60).forEach(x=>{const n=String(x?.n||'').trim().slice(0,60);if(!n)return;rows.push({n,m:okDate(x.m)?x.m:'',f:okDate(x.f)?x.f:'',twin:seen.has(n)});seen.add(n)});if(!rows.length)throw new Error('科目が入っていませんでした');return{year,rows}}
+function guess(r){const L=subjects();if(L.includes(r.n))return{act:'',dup:true};const k=norm(r.n);const sim=k.length>=2&&L.find(s=>{const a=norm(s);return a===k||(Math.min(a.length,k.length)>=3&&(a.includes(k)||k.includes(a)))});return sim?{act:'same:'+sim,sim}:{act:'new'}}
+function drawTT(){const P=$('panel');const head=`<div class="ph"><h2 style="margin:0">時間割アプリから読み込む</h2><button class="x" data-a="close" aria-label="閉じる">×</button></div>`;
+ if(!sheet.rows){P.innerHTML=head+`<ol class="help" style="padding-left:1.3em;margin:0 0 8px"><li>時間割アプリの「試験」タブで「類題メーカーに送る」を押し、「コードをコピー」を押します。</li><li>下の欄を長押しして貼り付け、「読み込む」を押します。</li></ol>
+  <label for="ttcode">コード</label><textarea id="ttcode" placeholder="JKW1. で始まるコード" style="min-height:90px;font-size:13px;font-family:ui-monospace,monospace"></textarea><p class="err" id="ttErr"></p>
+  <div class="row" style="margin-top:8px"><button class="btn red" data-a="ttparse">読み込む</button><button class="btn line" data-a="subs">戻る</button></div>`;$('ttcode').focus();return}
+ const L=subjects(),dupN=sheet.rows.filter(r=>r.dup&&!r.act).length;
+ P.innerHTML=head+`<p style="margin:0 0 4px;font-size:16px"><b>${sheet.year}年度・${sheet.rows.length}科目</b></p><p class="help" style="margin:0 0 6px">類題メーカーの科目とどう対応させるかを選んでください。似た名前の科目は、同じ科目として選んであります。</p>
+ ${sheet.rows.map((r,i)=>`<div class="srow"><div class="hd"><b>${esc(r.n)}</b></div><div class="help" style="margin-top:2px">中間 ${r.m?md(r.m):'未定'}・期末 ${r.f?md(r.f):'未定'}</div>
+  ${r.dup?`<div class="dupw"><b>同じ名前の科目「${esc(r.n)}」がすでにあります${META()[r.n]?.year?`（${esc(META()[r.n].year)}年度）`:''}。</b>同じ科目かどうかを選んでください。</div>`:''}${r.twin?`<div class="dupw"><b>時間割の中に同じ名前の科目が2つあります。</b>まとめる場合は「取り込まない」を選んでください。</div>`:''}${r.sim?`<div class="help" style="margin-top:4px">似た名前の「${esc(r.sim)}」と同じ科目にしてあります。</div>`:''}
+  <label for="tt${i}" style="margin-top:8px">類題メーカーでは</label><select id="tt${i}" data-tt="${i}">${r.dup&&!r.act?'<option value="" selected>選んでください</option>':''}${[...(r.dup?[r.n]:r.sim?[r.sim]:[]),...L.filter(s=>s!==r.n&&s!==r.sim)].map(s=>`<option value="same:${esc(s)}"${r.act==='same:'+s?' selected':''}>「${esc(s)}」と同じ科目</option>`).join('')}<option value="new"${r.act==='new'?' selected':''}>${r.dup?`別の科目として追加（${esc(r.n)}（${sheet.year}年度））`:'新しい科目として追加'}</option><option value="skip"${r.act==='skip'?' selected':''}>取り込まない</option></select></div>`).join('')}
+ <p class="err" id="ttErr">${dupN?`同じ名前の科目が${dupN}件あります。それぞれ選んでください。`:''}</p>
+ <div class="row" style="margin:8px 0 6px"><button class="btn red" data-a="ttapply">この内容で取り込む</button><button class="btn line" data-a="ttback">コードを入れ直す</button></div>
+ <p class="help">同じ科目にすると、その科目の年度と試験日を時間割アプリの内容に合わせます（空の試験日は上書きしません）。</p>`}
+function applyTT(){const un=sheet.rows.filter(r=>!r.act);if(un.length){$('ttErr').textContent=`同じ名前の科目が${un.length}件あります。それぞれ選んでください。`;$('tt'+sheet.rows.indexOf(un[0]))?.focus();return}
+ const L=[...subjects()],M=JSON.parse(JSON.stringify(META())),Y=sheet.year;let add=0,upd=0;
+ sheet.rows.forEach(r=>{const ex={...(r.m?{'中間':r.m}:{}),...(r.f?{'期末':r.f}:{})};
+  if(r.act.startsWith('same:')){const n=r.act.slice(5);if(!L.includes(n))L.push(n);M[n]={...(M[n]||{}),year:Y,exam:{...(M[n]?.exam||{}),...ex}};upd++}
+  else if(r.act==='new'){const n=uniqName(L.includes(r.n)?`${r.n}（${Y}年度）`:r.n,L);L.push(n);M[n]={year:Y,exam:ex};add++}});
+ saveMeta(L,M,{year:Y});close();toast(`取り込みました（追加 ${add}科目・更新 ${upd}科目）。年度を${Y}年度に切り替えました`)}
+const confOf=(r,t)=>{const c=['high','medium','low'].includes(r?.confidence)?r.confidence:'medium';return{conf:c,concern:c==='high'?'':String(r?.concern||'').slice(0,200),tierUsed:t,verified:false}};
+async function verify(){const p=S.problems[sheet.id],btn=document.querySelector('[data-a=verify]');btn.disabled=true;btn.textContent='確かめています…';
+ try{const r=await sample.json(`次の「${p.subject}」の問題について、別の人が作った解答があります。解答を見る前の気持ちで、自分で最初から解き直し、その解答が正しいか判定してください。途中式を省略せず、最後に検算してください。数式は LaTeX（文中 $...$、独立 $$...$$）。
+- agree は、元の解答の最終的な答えが正しければ true、誤りなら false
+- note には、元の解答の誤りや、不安だった点が解消したかを1〜2文で書く
+- answer と solution は、正しい答えと解き方（元の解答が正しければ、それを整えたもの）
+出力は JSON のみ: {"agree":true,"note":"…","answer":"…","solution":"…"}
+
+問題:
+${p.text}
+
+元の解答: ${p.answer}
+元の解き方: ${p.solution}
+元の解答者が不安だった点: ${p.concern||'（なし）'}`,{modelTier:'complex',cache:false});
+  if(typeof r?.agree!=='boolean')throw{code:'invalid_json'};
+  put(sheet.id,{...p,answer:String(r.answer||p.answer),solution:String(r.solution||p.solution),conf:'high',concern:'',verified:true,verifyNote:`${r.agree?'最上位モデルで確かめ、答えは合っていました。':'最上位モデルで確かめたところ、元の答えに誤りがあったので直しました。'}${r.note?String(r.note).slice(0,300):''}`,prevAnswer:r.agree?'':p.answer});
+  drawAns();toast(r.agree?'答えは合っていました':'答えを直しました')}
+ catch(e){btn.disabled=false;btn.textContent='最上位モデルで確かめる';toast(errText(e,'確かめられませんでした'))}}
+async function fixSave(redo){const p=S.problems[sheet.id],a=$('fixA').value.trim(),note=$('fixN').value.trim().slice(0,120);if(!a){$('fixErr').textContent='正しい答えを入れてください';return}
+ const np={...p,answer:a,prevAnswer:p.userFixed?(p.prevAnswer||''):(p.answer||''),userFixed:true,fixNote:note,conf:'',concern:'',solStale:!!p.solution};
+ if(np.prevAnswer===a){$('fixErr').textContent='答えが変わっていません';return}
+ put(sheet.id,np);sheet.show=true;drawAns();toast('直した答えを保存しました');if(!redo)return;
+ const btnArea=$('fixBox');btnArea.innerHTML='<p class="help">解き方を作り直しています…</p>';
+ try{const r=await sample.json(`次の「${p.subject}」の問題の正しい最終答えは「${a}」です（学生が講義資料などで確かめたもの）${note?`。前の解答の誤り：${note}`:''}。この答えに至る解き方を、大学の講義レベルで途中式を省略せずに書いてください。数式は LaTeX（文中 $...$、独立 $$...$$）。
+もしこの答えがどうしても導けない、または問題文の解釈によって答えが変わる場合は、その理由を doubt に短く書く（問題なければ空文字）。
+出力は JSON のみ: {"solution":"…","doubt":""}
+
+問題:
+${p.text}`,{modelTier:tier(),cache:false});
+  if(!r?.solution)throw{code:'invalid_json'};const cur=S.problems[sheet.id];if(!cur)return;put(sheet.id,{...cur,solution:String(r.solution),solStale:false,...(r.doubt?{conf:'medium',concern:String(r.doubt).slice(0,200)}:{})});drawAns();toast(r.doubt?'解き方を作り直しました。気になる点があります':'解き方を作り直しました')}
+ catch(e){btnArea.innerHTML=`<p class="err">${esc(errText(e,'解き方を作り直せませんでした'))}</p>`}}
+async function solve(){const p=S.problems[sheet.id],btn=document.querySelector('[data-a=solve]');btn.disabled=true;btn.textContent='解いています…';
+ try{const r=await sample.json(`次の「${p.subject}」の問題を、大学の講義レベルで解いてください。途中式を省略せず、最後に答えを検算してください。数式は LaTeX（文中 $...$、独立 $$...$$）。
+${CONF}
+出力は JSON のみ: {"answer":"最終的な答え（簡潔に）","solution":"解き方（途中式つき）","confidence":"high","concern":""}
+
+問題:
+${p.text}`,{modelTier:tier()});
+  if(!r?.answer&&!r?.solution)throw{code:'invalid_json'};put(sheet.id,{...p,answer:String(r.answer||''),solution:String(r.solution||''),aiAns:true,...confOf(r,tier())});sheet.show=true;drawAns()}
+ catch(e){btn.disabled=false;btn.textContent='Claudeに解答を作ってもらう';toast(errText(e,'解答を作れませんでした'))}}
+async function grade(){const p=S.problems[sheet.id],txt=$('myans').value.trim(),img=$('myimg')?.files?.[0];const out=$('gradeOut');
+ const hw=sheet.it?.strokes?.length?await exportItem(sheet.it):null;
+ if(!txt&&!img&&!hw)return toast('解答欄に書くか、文字で答えを書いてください');if((img||hw)&&!imgOK)return toast('この環境では画像の答案を採点できません。文字で書いてください');out.innerHTML='<p class="help">採点しています…</p>';
+ try{const r=await sample.json(`あなたは大学の「${p.subject}」の採点者です。学生の答案を採点し、やさしく具体的に指摘してください。
+- verdict は "ok"（正解）、"part"（考え方は合っているが誤りや抜けがある）、"ng"（不正解）のどれか
+- comment では、合っている点、間違っている箇所とその理由、次に気をつけることを短く書く。数式は LaTeX（$...$）
+${p.answer||p.solution?'- 模範解答を参考にするが、別解でも正しければ正解とする':'- 模範解答はないので、自分で解いて確かめてから採点する'}
+出力は JSON のみ: {"verdict":"ok","comment":"…"}
+
+問題:
+${p.text}
+${p.answer?`\n模範解答: ${p.answer}`:''}${p.solution?`\n解き方: ${p.solution}`:''}
+${txt?`\n学生の答案（文字）:\n${txt}`:''}${hw?'\n学生が解答欄に手書きした答案を画像で添付します。まず内容を読み取ってから採点してください。':''}${img?'\n学生の答案の写真も添付します。':''}`,{images:(img||hw)?[hw,img].filter(Boolean):undefined,modelTier:'default',cache:false});
+  const v=['ok','part','ng'].includes(r?.verdict)?r.verdict:'part',L={ok:'正解',part:'部分的に正解',ng:'不正解'};
+  out.innerHTML=`<div class="ans"><div class="verdict ${v}">${L[v]}</div><div class="math" id="gc"></div><p class="warn">採点はClaudeによるものです。最後は自分で「できた／あいまい／できなかった」を選んでください。</p></div>`;math($('gc'),r.comment||'');sheet.tried=true;drawAns()}
+ catch(e){out.innerHTML=`<p class="err">${esc(errText(e,'採点できませんでした'))}</p>`}}
+async function generate(){const p=S.problems[sheet.id],n=+$('gn').value,d=$('gd').value,out=$('genOut'),btn=document.querySelector('[data-a=generate]');btn.disabled=true;out.innerHTML='<p class="help">類題を作っています…（1分ほどかかることがあります）</p>';
+ const D={易:'元の問題より少しやさしく（計算を簡単に、または誘導を付けて）',同:'元の問題と同じくらい',難:'元の問題より少し難しく（条件を一般化する、または一段階増やす）'}[d];
+ try{const r=await sample.json(`あなたは大学の「${p.subject}」の教員です。下の過去問と同じ考え方・同じ単元で解ける類題を${n}問作ってください。
+- 難しさ：${D}
+- 数値・関数・条件を変え、元の問題の言い換えだけにしない。${n>1?'各問で違う点を練習できるようにする':''}
+- 各問について、自分で最後まで解き、答えを検算してから書く。解けない・答えが不定になる問題は作らない
+- 数式は LaTeX（文中 $...$、独立 $$...$$）
+${CONF}
+出力は JSON 配列のみ: [{"topic":"単元名","text":"問題文","answer":"最終的な答え（簡潔に）","solution":"解き方（途中式つき）","confidence":"high","concern":""}]
+
+元の問題:
+${p.text}${p.answer?`\n元の問題の答え: ${p.answer}`:''}`,{modelTier:tier(),cache:false});
+  const L=(Array.isArray(r)?r:[]).filter(x=>x?.text);if(!L.length)throw{code:'invalid_json'};
+  const now=Date.now(),root=p.parent||sheet.id;L.forEach((x,i)=>put(newId()+i,{subject:p.subject,term:p.term||'',topic:String(x.topic||p.topic||''),text:String(x.text),answer:String(x.answer||''),solution:String(x.solution||''),kind:'gen',parent:root,aiAns:true,...confOf(x,tier()),created:now+i,box:0,due:today(),hist:[]}));
+  const lowN=L.filter(x=>x.confidence&&x.confidence!=='high').length;out.innerHTML=`<p class="help" style="color:var(--ok);font-weight:700">${L.length}問の類題を作り、今日の復習に入れました。${lowN?`<span style="color:var(--mid)">うち${lowN}問は答えに注意書きがあります。</span>`:''}</p>`}
+ catch(e){out.innerHTML=`<p class="err">${esc(errText(e,'類題を作れませんでした。もう一度試してください'))}</p>`}finally{btn.disabled=false}}
+async function ask(){const p=S.problems[sheet.id],qv=$('askq').value.trim(),out=$('askOut');if(!qv)return;out.hidden=false;out.textContent='考えています…';sheet.ctl?.abort();sheet.ctl=new AbortController();
+ try{await sample(`大学の「${p.subject}」を学ぶ学生からの質問に、やさしく、でも省略せずに答えてください。数式は LaTeX（文中 $...$、独立 $$...$$）。Markdownの見出しや太字記号は使わず、普通の文章と改行で書いてください。
+
+問題:
+${p.text}${p.answer?`\n答え: ${p.answer}`:''}${p.solution?`\n解き方: ${p.solution}`:''}
+
+質問: ${qv}`,{signal:sheet.ctl.signal,cache:false,onText:({text})=>{out.textContent=text}});math(out,out.textContent)}
+ catch(e){if(e.code!=='cancelled')out.textContent=(e.text?e.text+'\n\n':'')+errText(e,'答えられませんでした')}}
+
+/* ---------- 模試 ---------- */
+const saveDraft=()=>{clearTimeout(saveDraft.t);saveDraft.t=setTimeout(()=>{try{EX&&!EX.done?localStorage.setItem(EXK,JSON.stringify(EX)):localStorage.removeItem(EXK)}catch(e){}},700)};
+try{const j=JSON.parse(localStorage.getItem(EXK)||'null');if(j&&j.items)EX=j}catch(e){}
+let examTerm=null;
+const defTerm=v=>upcoming().find(u=>u.s===v)?.t||S.settings?.terms?.[v]||'期末';
+const inTerm=(p,t)=>!p.term||p.term===t;
+function renderExam(){const v=$('esub').value||S.settings?.lastSub||subjects()[0];$('esub').innerHTML=subOpts(v);
+ examTerm=examTerm||defTerm(v);['中間','期末'].forEach(t=>$('et-'+t).setAttribute('aria-pressed',String(t===examTerm)));
+ const all=Object.values(S.problems).filter(p=>p.subject===v),tn=all.filter(p=>p.term===examTerm).length,un=all.filter(p=>!p.term).length;
+ const ed=META()[v]?.exam?.[examTerm],edt=okDate(ed)?`${examTerm}試験は${md(ed)}（${daysTo(ed)<0?'終了':daysTo(ed)===0?'今日':'あと'+daysTo(ed)+'日'}）。`:'';
+ $('tcount').textContent=edt+(all.length?`${v}の${examTerm}の問題：${tn}問${un?`（ほかに試験の指定なしが${un}問あり、これも使います）`:''}`:`${v}の問題はまだありません。新しく作る出題で模試を作れます。`);
+ $('resume').innerHTML=EX&&!EX.done?`<div class="resume"><b>途中の模試があります</b><div class="help">${esc(EX.subject)}・${esc(EX.term||'')}・${EX.items.length}問・${new Date(EX.created).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}に作成</div><div class="row" style="margin-top:8px"><button class="btn" data-a="resume">続ける</button><button class="btn line" data-a="discard">捨てる</button></div></div>`:'';
+ $('makeBtn').disabled=!!(EX&&!EX.done);
+ const H=Object.values(S.exams||{}).sort((a,b)=>b.at-a.at).slice(0,15);
+ $('ehist').innerHTML=H.length?H.map(h=>`<li><span><b>${esc(h.subject)}</b>${h.term?`<span class="tg" style="margin-left:6px;font-size:13px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--pale)">${esc(h.term)}</span>`:''}<span class="help" style="margin-left:8px">${esc(new Date(h.at).toLocaleDateString('ja-JP'))}・${h.n}問</span></span><span class="sc">${h.score}<small style="font-size:14px;color:var(--ink)"> / ${h.max}</small></span><span class="bar"><i style="width:${(h.score/h.max*100).toFixed(0)}%"></i></span></li>`).join(''):'<li class="help">まだ模試を受けていません。</li>'}
+async function makeExam(){if(!$('esub').value)return $('emsg').textContent='先に「今日」の画面で科目を登録してください。';const subj=$('esub').value,term=examTerm||'期末',n=+$('en').value,src=$('esrc').value,limit=+$('etime').value,msg=$('emsg'),btn=$('makeBtn');
+ const mine=Object.entries(S.problems).filter(([,p])=>p.subject===subj&&inTerm(p,term));
+ const acc=p=>{const x=stats(p);return x.n?(x.ok+x.part*.5)/x.n:.5};
+ let pick=src==='new'?[]:mine.sort((a,b)=>(isDue(b[1])-isDue(a[1]))||(acc(a[1])-acc(b[1]))||Math.random()-.5).slice(0,n).map(([id])=>id);
+ const need=src==='saved'?0:n-pick.length;
+ if(src==='saved'&&!pick.length)return msg.textContent=`この科目の${term}の問題がまだありません。`;
+ if(need>0){if(!sample)return msg.textContent='この環境では新しい問題を作れません。「保存した問題だけ」を選んでください。';
+  btn.disabled=true;msg.textContent=`新しい問題を${need}問作っています…（1〜2分かかることがあります）`;
+  const refs=mine.slice(0,6).map(([,p],i)=>`参考${i+1}（${p.topic||''}）: ${p.text}`).join('\n\n');
+  try{const r=await sample.json(`あなたは大学の「${subj}」の教員です。${term}試験の模擬問題を${need}問作ってください。
+- ${refs?`下の参考問題（${term}試験の過去問など）と同じレベル・同じ範囲・同じ出題形式にする。参考問題の丸写しはしない`:`大学2〜3年の標準的な${term}試験のレベルにする${term==='中間'?'（講義の前半の範囲）':''}`}
+- 1問あたり10〜20分で解ける記述式。単元が偏らないようにする
+- 各問について、自分で最後まで解き、答えを検算してから書く
+- 数式は LaTeX（文中 $...$、独立 $$...$$）
+${CONF}
+出力は JSON 配列のみ: [{"topic":"単元名","text":"問題文","answer":"最終的な答え（簡潔に）","solution":"解き方（途中式つき）","confidence":"high","concern":""}]
+${refs?`\n${refs.slice(0,15000)}`:''}`,{modelTier:tier(),cache:false});
+   const L=(Array.isArray(r)?r:[]).filter(x=>x?.text).slice(0,need),now=Date.now();
+   L.forEach((x,i)=>{const id=newId()+i;put(id,{subject:subj,term,topic:String(x.topic||''),text:String(x.text),answer:String(x.answer||''),solution:String(x.solution||''),kind:'gen',aiAns:true,...confOf(x,tier()),created:now+i,box:0,due:today(),hist:[]});pick.push(id)})}
+  catch(e){btn.disabled=false;return msg.textContent=errText(e,'問題を作れませんでした。もう一度試してください')}}
+ btn.disabled=false;msg.textContent='';if(!pick.length)return;
+ const per=Math.floor(100/pick.length),items=pick.map((pid,i)=>({pid,pts:i<100-per*pick.length?per+1:per,strokes:[],h:380}));
+ putSettings({...(S.settings||{}),subjects:subjects(),lastSub:subj,terms:{...(S.settings?.terms||{}),[subj]:term}});
+ EX={id:newId(),subject:subj,term,created:Date.now(),limit,started:Date.now(),items,done:false};saveDraft();openPaper()}
+function openPaper(){$('paper').classList.add('open');document.body.style.overflow='hidden';undo=[];drawTools();drawPaper();clearInterval(tick);tick=setInterval(drawTimer,1000);drawTimer()}
+function closePaper(){$('paper').classList.remove('open');document.body.style.overflow='';clearInterval(tick);if(EX?.done){EX=null;saveDraft()}render()}
+function drawTools(){const done=EX.done,C=[['#111111','黒'],['#1d4ed8','青'],['#d2401f','赤']];
+ $('tools').innerHTML=done?`<button data-a="closepaper" aria-label="閉じる">× 閉じる</button><span class="sp"></span><b style="padding:0 8px">採点結果</b>`:
+ `<button data-a="closepaper" aria-label="閉じる">×</button>${C.map(([c,n])=>`<button data-a="tcolor" data-k="${c}" aria-pressed="${tool.mode==='pen'&&tool.color===c}" aria-label="${n}のペン"><span class="dot" style="background:${c}"></span></button>`).join('')}
+ <button data-a="twidth" aria-label="ペンの太さ">${tool.w<2?'細':tool.w<3?'中':'太'}</button><button data-a="teraser" aria-pressed="${tool.mode==='eraser'}">消しゴム</button><button data-a="tundo" aria-label="元に戻す">↶ 戻す</button>
+ <button data-a="tfinger" aria-pressed="${tool.finger}" title="オフのときはペンだけで書け、指でスクロールできます">指で書く</button><span class="sp"></span><span class="timer" id="timer"></span><button class="submit" data-a="submitexam" id="subBtn">提出</button>`}
+function retool(){if($('paper').classList.contains('open')&&EX){drawTools();drawTimer()}else drawRtools()}
+function drawRtools(){const r=$('rtools');if(!r)return;const C=[['#111111','黒'],['#1d4ed8','青'],['#d2401f','赤']];
+ r.innerHTML=C.map(([c,n])=>`<button data-a="tcolor" data-k="${c}" aria-pressed="${tool.mode==='pen'&&tool.color===c}" aria-label="${n}のペン"><span class="dot" style="background:${c}"></span></button>`).join('')+`<button data-a="twidth" aria-label="ペンの太さ">${tool.w<2?'細':tool.w<3?'中':'太'}</button><button data-a="teraser" aria-pressed="${tool.mode==='eraser'}">消しゴム</button><button data-a="tundo" aria-label="元に戻す">↶ 戻す</button><button data-a="tfinger" aria-pressed="${tool.finger}">指で書く</button>`}
+function drawTimer(){const t=$('timer');if(!t||!EX||EX.done)return;const el=(Date.now()-EX.started)/1000;
+ if(!EX.limit){t.textContent=`${Math.floor(el/60)}:${pad(Math.floor(el%60))}`;return}
+ const left=EX.limit*60-el,a=Math.abs(left);t.textContent=(left<0?'−':'')+`${Math.floor(a/60)}:${pad(Math.floor(a%60))}`;t.className='timer'+(left<0?' over':'');if(left<0&&!EX.warned){EX.warned=1;toast('制限時間になりました。提出してください')}}
+function drawPaper(){const P=$('ppr'),tot=EX.items.reduce((a,x)=>a+x.pts,0),R=EX.results;
+ P.innerHTML=`<h2>${esc(EX.subject)}　${esc(EX.term||'')}試験（模擬）</h2><div class="meta"><span>${EX.items.length}問・${tot}点満点${EX.limit?`・制限時間 ${EX.limit}分`:''}</span><span>氏名 <span class="name">&nbsp;</span></span></div>
+ ${R?`<div class="total"><div class="help" style="color:#555">得点</div><div class="s">${R.reduce((a,r)=>a+r.score,0)}<small> / ${tot}</small></div><div style="margin-top:6px;color:#555;font-size:14px">採点はClaudeによるものです。読み取りや採点に違和感があれば、問題ごとの「解き方」で確かめてください。</div></div>`:''}
+ ${EX.items.map((it,i)=>{const p=S.problems[it.pid]||{text:'（この問題は削除されました）'},r=R?.[i];return`<div class="item"><div class="qh"><span>問${i+1}${p.topic?`　<span style="font-weight:500;color:#555">${esc(p.topic)}</span>`:''}</span><span>${it.pts}点</span></div><div class="qt math" data-q="${i}"></div>
+  ${R?`<div class="res"><div class="pt ${r.verdict}">${r.score} / ${it.pts}点　${{ok:'正解',part:'部分点',ng:'不正解'}[r.verdict]||''}</div>${r.img?`<img src="${r.img}" alt="問${i+1}の答案">`:''}<div class="k">Claudeが読み取った答案</div><div class="math" data-r="${i}" data-f="read"></div><div class="k">講評</div><div class="math" data-r="${i}" data-f="comment"></div>${p.answer||p.solution?`<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700;min-height:40px;display:flex;align-items:center">答えと解き方を見る</summary><div class="math" data-a2="${i}"></div></details>`:''}</div>`
+  :`<div class="cwrap"><span class="lbl">解答欄</span><canvas data-i="${i}" aria-label="問${i+1}の解答欄。ペンで書けます"></canvas></div><div class="iacts"><button data-a="morespace" data-k="${i}">＋ 余白を増やす</button><button data-a="clearcv" data-k="${i}">この欄を消す</button></div>`}</div>`}).join('')}`;
+ P.querySelectorAll('[data-q]').forEach(el=>math(el,S.problems[EX.items[+el.dataset.q].pid]?.text||'（この問題は削除されました）'));
+ if(R){P.querySelectorAll('[data-r]').forEach(el=>math(el,R[+el.dataset.r][el.dataset.f]||''));P.querySelectorAll('[data-a2]').forEach(el=>{const p=S.problems[EX.items[+el.dataset.a2].pid];math(el,`答え：${p.answer||''}\n\n${p.solution||''}`)})}
+ else P.querySelectorAll('canvas').forEach(cv=>setupCanvas(cv,EX.items[+cv.dataset.i],$('paper'),saveDraft))}
+/* 描画 */
+function sizeCanvas(cv){const it=cv._it,w=cv.parentElement.clientWidth,dpr=Math.min(devicePixelRatio||1,2);cv.style.height=it.h+'px';cv.width=Math.round(w*dpr);cv.height=Math.round(it.h*dpr);cv._w=w;cv._dpr=dpr;redraw(cv)}
+function strokePath(g,s,W){const p=s.p;if(!p.length)return;g.strokeStyle=s.c;g.fillStyle=s.c;g.lineCap='round';g.lineJoin='round';
+ if(p.length===1){g.beginPath();g.arc(p[0][0]*W,p[0][1]*W,s.w*.6,0,7);g.fill();return}
+ for(let k=1;k<p.length;k++){const a=p[k-1],b=p[k];g.lineWidth=s.w*(.45+1.1*((a[2]+b[2])/2));g.beginPath();g.moveTo(a[0]*W,a[1]*W);g.lineTo(b[0]*W,b[1]*W);g.stroke()}}
+function redraw(cv){const g=cv.getContext('2d'),it=cv._it;g.setTransform(cv._dpr,0,0,cv._dpr,0,0);g.clearRect(0,0,cv._w,it.h);it.strokes.forEach(s=>strokePath(g,s,cv._w))}
+function setupCanvas(cv,item,scroller,onchg){cv._it=item;cv._sc=scroller;cv._chg=onchg;sizeCanvas(cv);let cur=null,last=null;const it=()=>cv._it;
+ const pt=e=>{const r=cv.getBoundingClientRect(),W=cv._w;return[(e.clientX-r.left)/W,(e.clientY-r.top)/W,e.pointerType==='pen'?(e.pressure||.5):.5]};
+ const allowed=e=>e.pointerType==='pen'||e.pointerType==='mouse'||tool.finger;
+ cv.addEventListener('pointerdown',e=>{if(!allowed(e)){last=e.clientY;return}e.preventDefault();cv.setPointerCapture(e.pointerId);const p=pt(e);
+  if(tool.mode==='eraser'){cur={erase:true};eraseAt(cv,p);return}cur={c:tool.color,w:tool.w,p:[p]};it().strokes.push(cur);redraw(cv)});
+ cv.addEventListener('pointermove',e=>{if(!allowed(e)){if(last!=null&&e.buttons){const d=e.clientY-last;cv._sc.scrollBy(0,-d);last=e.clientY}return}if(!cur)return;e.preventDefault();
+  const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];for(const ev of evs){const p=pt(ev);if(cur.erase)eraseAt(cv,p);else cur.p.push(p)}
+  if(!cur.erase){const g=cv.getContext('2d'),q=cur.p,n=q.length;if(n>1){g.setTransform(cv._dpr,0,0,cv._dpr,0,0);strokePath(g,{c:cur.c,w:cur.w,p:q.slice(Math.max(0,n-evs.length-1))},cv._w)}}});
+ const end=e=>{last=null;if(!cur)return;if(!cur.erase)undo.push({it:cv._it,type:'add',s:cur});cur=null;cv._chg?.()};
+ cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);cv.addEventListener('pointerleave',e=>{if(e.pointerType!=='pen')end(e)})}
+function eraseAt(cv,p){const it=cv._it,r=14/cv._w,hit=[];it.strokes.forEach((s,k)=>{if(s.p.some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<r))hit.push(k)});
+ if(!hit.length)return;const removed=hit.map(k=>[k,it.strokes[k]]);it.strokes=it.strokes.filter((_,k)=>!hit.includes(k));undo.push({it,type:'erase',removed});redraw(cv)}
+function cvOf(i){return $('ppr').querySelector(`canvas[data-i="${i}"]`)}
+const cvFor=it=>[...document.querySelectorAll('canvas')].find(c=>c._it===it);
+function doUndo(){const u=undo.pop();if(!u)return toast('戻せる操作はありません');const it=u.it;
+ if(u.type==='add')it.strokes=it.strokes.filter(s=>s!==u.s);else if(u.type==='erase'){u.removed.forEach(([k,s])=>it.strokes.splice(Math.min(k,it.strokes.length),0,s))}else if(u.type==='clear')it.strokes=u.strokes;
+ const cv=cvFor(it);if(cv){redraw(cv);cv._chg?.()}}
+function exportItem(it){if(!it.strokes.length)return null;let x0=1,y0=1e9,x1=0,y1=0;it.strokes.forEach(s=>s.p.forEach(([x,y])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}));
+ const m=.03;x0=Math.max(0,x0-m);y0=Math.max(0,y0-m);x1=Math.min(1,x1+m);y1=y1+m;const S2=1400,wpx=Math.max(200,Math.round((x1-x0)*S2)),hpx=Math.max(120,Math.round((y1-y0)*S2)),sc=Math.min(1,1600/Math.max(wpx,hpx));
+ const c=document.createElement('canvas');c.width=Math.round(wpx*sc);c.height=Math.round(hpx*sc);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.setTransform(sc,0,0,sc,-x0*S2*sc,-y0*S2*sc);
+ it.strokes.forEach(s=>strokePath(g,{...s,w:s.w*S2/700},S2));return new Promise(r=>c.toBlob(r,'image/png'))}
+async function submitExam(b){if(!b.dataset.arm){b.dataset.arm=1;b.textContent='本当に提出';setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent='提出'}},4000);return}
+ if(!sample)return toast('この環境では採点できません');b.disabled=true;const N=EX.items.length,res=Array(N);let doneN=0;b.textContent=`採点中 0/${N}`;
+ const work=async i=>{const it=EX.items[i],p=S.problems[it.pid]||{text:''},blob=await exportItem(it);
+  if(!blob){res[i]={score:0,verdict:'ng',read:'（白紙）',comment:'答案がありませんでした。'};return}
+  const img=URL.createObjectURL(blob);
+  try{const r=await sample.json(`あなたは大学の「${EX.subject}」の試験の採点者です。添付の画像は、学生が次の問題の解答欄に手書きした答案です。
+1. まず答案の内容を、見たまま文字に書き起こす（数式は LaTeX、読めない所は「[判読不能]」）。これを read にする
+2. 問題を自分でも解き${p.answer||p.solution?'（模範解答を参考にしつつ、別解でも正しければ正解とする）':''}、答案を ${it.pts} 点満点で採点する。部分点は、考え方・式の立て方・計算の正しさに応じて与える
+3. comment には、合っている点、間違っている箇所とその理由、次に気をつけることを短く書く（数式は LaTeX）
+- verdict は満点なら "ok"、部分点なら "part"、0点なら "ng"
+出力は JSON のみ: {"read":"…","score":0,"verdict":"part","comment":"…"}
+
+問題（${it.pts}点）:
+${p.text}${p.answer?`\n\n模範解答: ${p.answer}`:''}${p.solution?`\n解き方: ${p.solution}`:''}`,{images:[blob],modelTier:'default',cache:false});
+   const sc=Math.max(0,Math.min(it.pts,Math.round(+r?.score||0)));res[i]={score:sc,verdict:sc>=it.pts?'ok':sc>0?'part':'ng',read:String(r?.read||''),comment:String(r?.comment||''),img}}
+  catch(e){res[i]={score:0,verdict:'ng',read:'',comment:errText(e,'この問題は採点できませんでした。もう一度提出してください。'),img,failed:true}}
+  finally{doneN++;b.textContent=`採点中 ${doneN}/${N}`}};
+ const idx=[...Array(N).keys()];await Promise.all([0,1].map(async()=>{while(idx.length)await work(idx.shift())}));
+ if(res.some(r=>r.failed)&&res.every(r=>r.failed)){b.disabled=false;b.textContent='提出';delete b.dataset.arm;return toast(res[0].comment)}
+ EX.results=res;EX.done=true;res.forEach((r,i)=>{if(!r.failed&&S.problems[EX.items[i].pid])rate(EX.items[i].pid,r.verdict)});
+ const tot=EX.items.reduce((a,x)=>a+x.pts,0),sc=res.reduce((a,r)=>a+r.score,0);putExam(EX.id,{subject:EX.subject,term:EX.term||'',at:Date.now(),n:N,score:sc,max:tot,mins:Math.round((Date.now()-EX.started)/60000),items:EX.items.map((it,i)=>({pid:it.pid,pts:it.pts,score:res[i].score}))});
+ try{localStorage.removeItem(EXK)}catch(e){}drawTools();drawPaper();$('paper').scrollTo(0,0);toast(`${sc} / ${tot}点でした。結果は復習に反映しました`)}
+let rsz=0;addEventListener('resize',()=>{clearTimeout(rsz);rsz=setTimeout(()=>{if($('paper').classList.contains('open')&&!EX?.done)$('ppr').querySelectorAll('canvas').forEach(sizeCanvas);const rc=$('rcv');if(rc&&rc._it)sizeCanvas(rc)},150)});
+
+/* ---------- 操作 ---------- */
+const A={
+ tab:(b,id,k)=>{tab=k;render();scrollTo(0,0)},
+ gosub:(b,id,k)=>{tab='list';$('lsub').innerHTML=subOpts(k,true);$('lsub').value=k;render()},
+ practice:()=>{queue=todays().sort((a,b)=>(a.soon??99)-(b.soon??99)||(b.due-a.due)||(a.p.due||'').localeCompare(b.p.due||'')||(a.p.box||0)-(b.p.box||0)).map(x=>x.id);if(queue.length)open(queue[0],true)},
+ open:(b,id)=>open(id,false),
+ close:()=>close(),
+ reveal:()=>{sheet.show=true;drawAns()},
+ solve:()=>solve(),verify:()=>verify(),
+ fixopen:()=>{const p=S.problems[sheet.id];$('fixBox').innerHTML=`<label for="fixA">正しい答え</label><textarea id="fixA" style="min-height:60px">${esc(p.answer||'')}</textarea><label for="fixN">どこが違ったか（任意）</label><input id="fixN" placeholder="例：符号が逆、単位が違う"><p class="help">保存すると、これからの採点や模試ではこの答えを使います。</p><div class="row" style="margin-top:8px"><button class="btn" data-a="fixsave">直した答えを保存</button>${sample&&p.solution?'<button class="btn line" data-a="fixsolve">保存して、解き方も作り直す</button>':''}</div><p class="err" id="fixErr"></p>`;$('fixA').focus()},
+ fixsave:()=>fixSave(false),fixsolve:()=>fixSave(true),
+ rate:b=>{const v=b.dataset.v,id=sheet.id,due=rate(id,v),L={ok:'できた',part:'あいまい',ng:'できなかった'};
+  if(sheet.inQueue){const i=queue.indexOf(id),nx=queue[i+1];if(nx){open(nx,true);toast(`${L[v]}。次の復習は ${due}`)}else{close();toast('今日の復習はこれで終わりです')}}else{toast(`${L[v]}。次の復習は ${due}`);drawProb()}},
+ grade:()=>grade(),generate:()=>generate(),ask:()=>ask(),
+ saveedit:()=>{const p=S.problems[sheet.id],na=$('eans').value.trim(),ch=na!==(p.answer||'')&&p.aiAns;put(sheet.id,{...p,term:$('eterm').value,topic:$('etopic').value.trim(),text:$('etext').value,answer:na,...(ch?{userFixed:true,prevAnswer:p.userFixed?(p.prevAnswer||''):(p.answer||''),conf:'',concern:'',solStale:!!p.solution}:{})});toast('保存しました');drawProb()},
+ delprob:b=>{if(!b.dataset.arm){b.dataset.arm=1;b.textContent='もう一度押すと削除';return}const id=sheet.id;sheet.inQueue=false;close();del(id);toast('削除しました')},
+ addsub:b=>{const box=document.createElement('div');box.className='row';box.style.marginTop='8px';box.innerHTML='<input id="newsub" placeholder="科目名" style="flex:1;min-width:160px"><button class="btn" data-a="savesub">追加</button>';b.closest('.row').after(box);b.remove();$('newsub').focus()},
+ savesub:()=>{const v=$('newsub').value.trim().slice(0,60);if(!v)return;const row=$('newsub').closest('.row'),fin=n=>{$('isub').innerHTML=subOpts(n);$('isub').value=n;row.remove();const r=document.querySelector('#v-import .row');if(!r.querySelector('[data-a=addsub]'))r.insertAdjacentHTML('beforeend','<button class="btn line" data-a="addsub">＋ 科目を追加</button>')};
+  if(subjects().includes(v)){let box=row.nextElementSibling?.classList.contains('dupbox')?row.nextElementSibling:null;if(!box){box=document.createElement('div');box.className='dupbox';row.after(box)}return dupPrompt(box,v,curYear()||fy(),()=>{box.remove();fin(v);toast(`「${v}」を選びました`)},alt=>{box.remove();addSubject(alt,curYear()||fy());fin(alt)})}
+  addSubject(v,curYear()||'');$('isub').innerHTML=subOpts(v);$('newsub').closest('.row').remove();const r=document.querySelector('#v-import .row');if(!r.querySelector('[data-a=addsub]'))r.insertAdjacentHTML('beforeend','<button class="btn line" data-a="addsub">＋ 科目を追加</button>')},
+ demoreset:b=>{if(!b.dataset.arm){b.dataset.arm=1;b.textContent='もう一度押すと見本に戻す';return}S=demoSeed();saveLocal();EX=null;try{localStorage.removeItem(EXK)}catch(e){}delete b.dataset.arm;b.textContent='見本に戻す';tab='home';render();toast('見本のデータに戻しました')},
+ subs:()=>openSubs(),ttopen:()=>openTT(),ttback:()=>{sheet.rows=null;drawTT()},ttapply:()=>applyTT(),
+ ttparse:()=>{try{const r=parseCode($('ttcode').value);sheet.year=r.year;sheet.rows=r.rows.map(x=>({...x,...guess(x)}));drawTT();$('panel').scrollTo(0,0)}catch(e){$('ttErr').textContent=e.message}},
+ subadd:()=>{const n=$('sAdd').value.trim().slice(0,60),y=$('sAddY').value;if(!n)return toast('科目名を入れてください');
+  if(subjects().includes(n))return dupPrompt($('dupBox'),n,y,()=>toast('追加しませんでした'),alt=>{addSubject(alt,y);drawSubs();toast(`「${alt}」を追加しました`)});addSubject(n,y);drawSubs();toast(`「${n}」を追加しました`)},
+ rmsub:(b,id,k)=>{const c=Object.values(S.problems).filter(p=>p.subject===k).length;if(c)return toast(`「${k}」には問題が${c}問あるので外せません`);if(!b.dataset.arm){b.dataset.arm=1;b.textContent='もう一度押すと外す';return}const M={...META()};delete M[k];saveMeta(subjects().filter(s=>s!==k),M);drawSubs();toast('外しました')},
+ rmore:()=>{sheet.it.h+=240;sizeCanvas($('rcv'))},
+ rclear:()=>{const it=sheet.it;if(!it.strokes.length)return;undo.push({it,type:'clear',strokes:it.strokes});it.strokes=[];redraw($('rcv'));toast('消しました（戻すで元に戻せます）')},
+ rmpic:(b,id,k)=>{const i=+k;URL.revokeObjectURL(pics[i].url);pics.splice(i,1);renderImport()},
+ extract:()=>extract(),
+ manual:()=>{const t=$('itext').value.trim();if(!t)return toast('問題文を入れてください');found=[{topic:'',text:t,answer:'',on:true}];drawFound();$('exMsg').textContent='単元を入れて保存してください'},
+ savefound:()=>saveFound(),
+ saveonb:b=>{const raw=$('onbList').value.split(/\n|、|,/).map(x=>x.trim().slice(0,60)).filter(Boolean),L=[...new Set(raw)].slice(0,40);if(!L.length)return toast('科目を1つ以上入れてください');
+  const d=[...new Set(raw.filter((x,i)=>raw.indexOf(x)!==i))];if(d.length&&!b.dataset.force){b.dataset.force=1;b.textContent='1つにまとめて登録する';let w=$('onbDup');if(!w){w=document.createElement('div');w.id='onbDup';b.parentElement.after(w)}w.innerHTML=`<div class="dupw"><b>同じ名前が2回以上入っています：${esc(d.join('、'))}</b><div class="help" style="margin-top:4px">1つの科目にまとめて登録してよければ、もう一度ボタンを押してください。別の科目なら、名前を変えてください（例：「${esc(d[0])}（${fy()}年度）」）。</div></div>`;return}
+  putSettings({...(S.settings||{}),subjects:L,lastSub:L[0]});toast(`${L.length}科目を登録しました`)},
+ makeexam:()=>makeExam(),eterm:(b,id,k)=>{examTerm=k;renderExam()},resume:()=>{EX.started=EX.started||Date.now();openPaper()},
+ discard:b=>{if(!b.dataset.arm){b.dataset.arm=1;b.textContent='本当に捨てる';return}EX=null;try{localStorage.removeItem(EXK)}catch(e){}renderExam()},
+ closepaper:()=>{saveDraft();closePaper()},
+ tcolor:(b,id,k)=>{tool.mode='pen';tool.color=k;retool()},
+ twidth:()=>{tool.w=tool.w<2?2.2:tool.w<3?3.4:1.4;retool()},
+ teraser:()=>{tool.mode=tool.mode==='eraser'?'pen':'eraser';retool()},
+ tundo:()=>doUndo(),
+ tfinger:()=>{tool.finger=!tool.finger;retool();toast(tool.finger?'指でも書けます（スクロールは欄の外で）':'ペンだけで書けます。指で欄の上をなぞるとスクロールします')},
+ morespace:(b,id,k)=>{const i=+k;EX.items[i].h+=260;sizeCanvas(cvOf(i));saveDraft()},
+ clearcv:(b,id,k)=>{const i=+k,it=EX.items[i];if(!it.strokes.length)return;undo.push({it,type:'clear',strokes:it.strokes});it.strokes=[];redraw(cvOf(i));saveDraft();toast('消しました（戻すで元に戻せます）')},
+ submitexam:b=>submitExam(b),
+ clearfound:()=>{found=[];$('found').innerHTML='';$('saveRow').hidden=true;$('exMsg').textContent=''}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;if(A[a]){e.preventDefault();A[a](b,b.dataset.id,b.dataset.k)}});
+$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet)close()});
+$('ifile').addEventListener('change',e=>{const fs=[...e.target.files];e.target.value='';fs.forEach(f=>pics.push({file:f,url:URL.createObjectURL(f)}));renderImport()});
+$('itext').addEventListener('input',()=>{$('exBtn').disabled=!sample||(!pics.length&&!$('itext').value.trim())});
+$('found').addEventListener('input',e=>{const t=e.target,i=t.dataset.fi;if(i==null)return;const f=found[+i];if(t.dataset.f==='on')f.on=t.checked;else f[t.dataset.f]=t.value;if(t.dataset.f==='text'){const pv=t.parentElement.querySelector('.pv');math(pv,t.value)}});
+$('panel').addEventListener('change',e=>{const t=e.target;
+ if(t.dataset.sm&&sheet?.type==='subs'){const n=t.dataset.s,M=JSON.parse(JSON.stringify(META())),m=M[n]||{};if(t.dataset.sm==='year'){if(t.value)m.year=+t.value;else delete m.year}else{m.exam={...(m.exam||{}),[t.dataset.sm]:t.value}}M[n]=m;saveMeta(subjects(),M);toast('保存しました')}
+ if(t.dataset.tt!=null&&sheet?.type==='tt'){const r=sheet.rows[+t.dataset.tt];r.act=t.value;const un=sheet.rows.filter(x=>!x.act).length;$('ttErr').textContent=un?`同じ名前の科目が${un}件あります。それぞれ選んでください。`:''}});
+$('ysel').addEventListener('change',e=>{putSettings({...(S.settings||{}),subjects:subjects(),year:e.target.value?+e.target.value:''});toast(e.target.value?`${e.target.value}年度の科目を表示します`:'すべての年度の科目を表示します')});
+$('lsub').addEventListener('change',renderList);$('lterm').addEventListener('change',renderList);
+$('saveMode').addEventListener('change',e=>{putSettings({...(S.settings||{}),subjects:subjects(),save:e.target.checked});toast(e.target.checked?'節約モードにしました':'正確さ優先に戻しました')});$('lq').addEventListener('input',renderList);
+$('isub').addEventListener('change',()=>{});$('esub').addEventListener('change',()=>{examTerm=defTerm($('esub').value);renderExam()});
+document.addEventListener('keydown',e=>{if(($('paper').classList.contains('open')||$('rcv'))&&(e.metaKey||e.ctrlKey)&&e.key==='z'&&!/TEXTAREA|INPUT/.test(e.target.tagName)){e.preventDefault();doUndo()}});
+addEventListener('claude:export',e=>e.detail?.setRows?.('#plist',Object.values(S.problems).map(p=>({科目:p.subject,試験:p.term||'',単元:p.topic,種類:p.kind==='gen'?'類題':'過去問',問題:p.text,答え:p.answer,次の復習:p.due}))));
+const start=d=>{if(d&&['home','import','exam','list'].includes(d.tab))tab=d.tab;render();init()};
+window.claude?.hot?.snapshot?.(()=>({tab}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>

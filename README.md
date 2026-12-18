@@ -2,7 +2,7 @@
 
 過去問から類題を作り、手書きで解いて採点し、忘れる前に解き直す、大学の試験対策アプリです。
 
-**▶ デモ：https://shutoy01-star.github.io/ruidai-maker/**
+**▶ デモ：https://shutoy01-star.github.io/ruidaimaker/**
 （見本の問題が入っています。iPadとApple Pencilなら手書きで解けます）
 
 <img src="docs/demo.gif" width="480" alt="模試の解答欄にペンで書いて提出すると、手書きを読み取って採点される様子">
